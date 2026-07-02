@@ -1,0 +1,21 @@
+# Block environment variables and credentials
+.env
+.env.*
+secrets.json
+*.pem
+config/credentials/
+# Block database dumps or logs that contain sensitive user data
+*.log
+*.csv
+*.sql
+# Block specific third-party configurations
+auth-config.ts
+
+# Roo Code sensitive words / internal config
+.roo/
+.rooignore
+.roosettings
+roo.config.js
+roo.config.ts
+*.roo
+.roo-cache/

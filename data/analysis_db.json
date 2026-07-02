@@ -1,0 +1,757 @@
+{
+  "509364": {
+    "notes": [],
+    "isBlocked": false,
+    "history": [
+      {
+        "id": "etg1iu2hr",
+        "rootCause": "R&D issue: LIN TP frame was dropped",
+        "actionPlan": "Issue fixed DRV-494: Special release of libtedrv / logging of droped packets -> TEdrv v3.4",
+        "actionStatus": "implemented",
+        "date": "Jun 18, 2026, 12:32 AM",
+        "timezone": "GMT+1",
+        "username": "zguermazi"
+      }
+    ],
+    "rootCause": "",
+    "actionPlan": "",
+    "actionStatus": "implemented",
+    "rootCauseLastSaved": "Jun 18, 2026, 12:32 AM",
+    "actionPlanLastSaved": "Jun 18, 2026, 12:32 AM",
+    "rootCauseLastSavedBy": "zguermazi",
+    "timezone": "GMT+1"
+  },
+  "528068": {
+    "notes": [],
+    "isBlocked": false,
+    "history": [
+      {
+        "id": "c3w96594w",
+        "rootCause": "Wrong handling or configuration; caused by Mounting of re-worked daggers on MTS-Draco -> wires were swapped",
+        "actionPlan": "put the channels back to their original position",
+        "actionStatus": "implemented",
+        "date": "Jun 18, 2026, 1:24 AM",
+        "timezone": "GMT+1",
+        "username": "zguermazi"
+      }
+    ],
+    "rootCause": "",
+    "actionPlan": "",
+    "actionStatus": "implemented",
+    "rootCauseLastSaved": "Jun 18, 2026, 1:24 AM",
+    "actionPlanLastSaved": "Jun 18, 2026, 1:24 AM",
+    "rootCauseLastSavedBy": "zguermazi",
+    "timezone": "GMT+1"
+  },
+  "537042": {
+    "notes": [
+      {
+        "id": "2v8kuy4tg",
+        "text": "need bench",
+        "date": "6/4/2026, 9:34:06 AM"
+      },
+      {
+        "id": "s4u2ufmp2",
+        "text": "tomorrow it'll be concluded",
+        "date": "6/10/2026, 9:39:33 AM",
+        "username": "yriahi"
+      }
+    ],
+    "isBlocked": false
+  },
+  "545190": {
+    "notes": [],
+    "isBlocked": false,
+    "history": [
+      {
+        "id": "sh1tyg1mn",
+        "rootCause": "MTF_ISD_Regression: Dryrun was failing only on Solterra after activating license provided by MTF support.",
+        "actionPlan": "Builder Solterra kept offline till MTF support and activate the license",
+        "actionStatus": "implemented",
+        "date": "Jun 18, 2026, 2:01 AM",
+        "timezone": "GMT+1",
+        "username": "zguermazi"
+      }
+    ],
+    "rootCause": "",
+    "actionPlan": "",
+    "actionStatus": "implemented",
+    "rootCauseLastSaved": "Jun 18, 2026, 2:01 AM",
+    "actionPlanLastSaved": "Jun 18, 2026, 2:01 AM",
+    "rootCauseLastSavedBy": "zguermazi",
+    "timezone": "GMT+1"
+  },
+  "548413": {
+    "notes": [],
+    "isBlocked": false,
+    "history": [
+      {
+        "id": "zhnn52160",
+        "rootCause": "Core: Get Frame Listener Queue is dropping frames",
+        "actionPlan": "to be checked with Rawia",
+        "actionStatus": "not_yet",
+        "date": "Jun 18, 2026, 12:27 AM",
+        "timezone": "GMT+1",
+        "username": "zguermazi"
+      }
+    ],
+    "rootCause": "",
+    "actionPlan": "",
+    "actionStatus": "not_yet",
+    "rootCauseLastSaved": "Jun 18, 2026, 12:27 AM",
+    "actionPlanLastSaved": "Jun 18, 2026, 12:27 AM",
+    "rootCauseLastSavedBy": "zguermazi",
+    "timezone": "GMT+1"
+  },
+  "548952": {
+    "notes": [],
+    "isBlocked": false,
+    "history": [
+      {
+        "id": "5xu16fr0e",
+        "rootCause": "Winpk filter and other properties were active on multiple adapters. However, Only SomeIP-Lan and Doip-Lan should have this property enabled. After keeping winpk filter enabled only on these two adapters, the issue was fixed on Hydra, Vela TBs",
+        "actionPlan": "Standardize ETH adapter properties: HOPE-5151; (ex: jumbo packet)",
+        "actionStatus": "implemented",
+        "date": "Jun 18, 2026, 1:22 AM",
+        "timezone": "GMT+1",
+        "username": "zguermazi"
+      }
+    ],
+    "rootCause": "",
+    "actionPlan": "",
+    "actionStatus": "implemented",
+    "rootCauseLastSaved": "Jun 18, 2026, 1:22 AM",
+    "actionPlanLastSaved": "Jun 18, 2026, 1:22 AM",
+    "rootCauseLastSavedBy": "zguermazi",
+    "timezone": "GMT+1"
+  },
+  "549087": {
+    "notes": [],
+    "isBlocked": false,
+    "history": [
+      {
+        "id": "q2k59h7yj",
+        "rootCause": "Core, TKW communication: Negative test; Check invalid value for Ethernet was upper case then it was updated to lower case",
+        "actionPlan": "All cases are supported and covered level keyword",
+        "actionStatus": "implemented",
+        "date": "Jun 18, 2026, 12:19 AM",
+        "timezone": "GMT+1",
+        "username": "zguermazi"
+      }
+    ],
+    "rootCause": "",
+    "actionPlan": "",
+    "actionStatus": "implemented",
+    "rootCauseLastSaved": "Jun 18, 2026, 12:19 AM",
+    "actionPlanLastSaved": "Jun 18, 2026, 12:19 AM",
+    "rootCauseLastSavedBy": "zguermazi",
+    "timezone": "GMT+1"
+  },
+  "549188": {
+    "notes": [],
+    "isBlocked": false,
+    "history": [
+      {
+        "id": "fuumfavsk",
+        "rootCause": "Simulation: to be checked with Eya",
+        "actionPlan": "",
+        "actionStatus": "not_yet",
+        "date": "Jun 18, 2026, 12:06 AM",
+        "timezone": "GMT+1",
+        "username": "zguermazi"
+      }
+    ],
+    "rootCause": "",
+    "actionPlan": "",
+    "actionStatus": "not_yet",
+    "rootCauseLastSaved": "Jun 18, 2026, 12:06 AM",
+    "actionPlanLastSaved": "Jun 18, 2026, 12:06 AM",
+    "rootCauseLastSavedBy": "zguermazi",
+    "timezone": "GMT+1"
+  },
+  "554553": {
+    "notes": [],
+    "isBlocked": false,
+    "history": [
+      {
+        "id": "26e2xtp5g",
+        "rootCause": "Subscription was done on change and not always",
+        "actionPlan": "Update the logic or rear wiper simulation to save all received data point (always = true)",
+        "actionStatus": "implemented",
+        "date": "Jun 18, 2026, 12:04 AM",
+        "timezone": "GMT+1",
+        "username": "zguermazi"
+      }
+    ],
+    "rootCause": "",
+    "actionPlan": "",
+    "actionStatus": "implemented",
+    "rootCauseLastSaved": "Jun 18, 2026, 12:04 AM",
+    "actionPlanLastSaved": "Jun 18, 2026, 12:04 AM",
+    "rootCauseLastSavedBy": "zguermazi",
+    "timezone": "GMT+1"
+  },
+  "561378": {
+    "notes": [
+      {
+        "id": "0phi6ixie",
+        "text": "Integration Bench was ready to test",
+        "date": "6/3/2026, 9:38:50 AM"
+      }
+    ],
+    "isBlocked": false
+  },
+  "562686": {
+    "notes": [
+      {
+        "id": "k0e5gx80m",
+        "text": "linki serial safety",
+        "date": "6/10/2026, 9:42:26 AM",
+        "username": "yriahi"
+      },
+      {
+        "id": "b71t0gqf3",
+        "text": "zid l set on/off light",
+        "date": "6/10/2026, 9:42:32 AM",
+        "username": "yriahi"
+      }
+    ],
+    "isBlocked": false
+  },
+  "562788": {
+    "notes": [
+      {
+        "id": "p08qxiwpz",
+        "text": "not yet started",
+        "date": "6/4/2026, 9:33:45 AM"
+      },
+      {
+        "id": "evfjb9bc9",
+        "text": "ongoing",
+        "date": "6/10/2026, 9:36:35 AM",
+        "username": "yriahi"
+      }
+    ],
+    "isBlocked": false
+  },
+  "562792": {
+    "notes": [
+      {
+        "id": "o8xeptoi6",
+        "text": "not yet started",
+        "date": "6/3/2026, 9:39:00 AM"
+      },
+      {
+        "id": "acgl93iha",
+        "text": "it will be resolved today",
+        "date": "6/4/2026, 9:31:47 AM"
+      },
+      {
+        "id": "elpg8fmwa",
+        "text": "ongoing",
+        "date": "6/10/2026, 9:36:32 AM",
+        "username": "yriahi"
+      }
+    ],
+    "isBlocked": false
+  },
+  "562852": {
+    "notes": [
+      {
+        "id": "5g2prl8ig",
+        "text": "CIP ticket ongoing",
+        "date": "6/3/2026, 9:44:50 AM"
+      },
+      {
+        "id": "vntdg35g4",
+        "text": "CIP ticket ongoing",
+        "date": "6/4/2026, 9:31:56 AM"
+      }
+    ],
+    "isBlocked": false
+  },
+  "562888": {
+    "notes": [
+      {
+        "id": "gezusecdy",
+        "text": "Move to Backlog: Not yet Prio",
+        "date": "6/1/2026, 3:30:18 PM"
+      }
+    ],
+    "isBlocked": false
+  },
+  "562903": {
+    "notes": [
+      {
+        "id": "fpxdlshwi",
+        "text": "Move to Backlog: Not yet Prio",
+        "date": "6/1/2026, 3:30:28 PM"
+      }
+    ],
+    "isBlocked": false
+  },
+  "565205": {
+    "notes": [],
+    "isBlocked": false,
+    "history": [
+      {
+        "id": "onb965d1s",
+        "rootCause": "IT_ISD_Regression: Jenkins services have been restarted on Sat 2026-04-04 09:09:51 CEST due to memory exhaustion",
+        "actionPlan": "Post-actions already are covering data collection, but since the testbench disconnected, a seperate specific trigger is needed.",
+        "actionStatus": "implemented",
+        "date": "Jun 18, 2026, 1:55 AM",
+        "timezone": "GMT+1",
+        "username": "zguermazi"
+      }
+    ],
+    "rootCause": "",
+    "actionPlan": "",
+    "actionStatus": "implemented",
+    "rootCauseLastSaved": "Jun 18, 2026, 1:55 AM",
+    "actionPlanLastSaved": "Jun 18, 2026, 1:55 AM",
+    "rootCauseLastSavedBy": "zguermazi",
+    "timezone": "GMT+1"
+  },
+  "565325": {
+    "notes": [],
+    "isBlocked": false,
+    "history": [
+      {
+        "id": "ilfe94dxe",
+        "rootCause": "The order of arguments was wrong (silent mode) since they are optional, the callback was not called correctly,",
+        "actionPlan": "Add SMOKE that cover the serial listener",
+        "actionStatus": "implemented",
+        "date": "Jun 18, 2026, 12:00 AM",
+        "timezone": "GMT+1",
+        "username": "zguermazi"
+      }
+    ],
+    "rootCause": "",
+    "actionPlan": "",
+    "actionStatus": "implemented",
+    "rootCauseLastSaved": "Jun 18, 2026, 12:00 AM",
+    "actionPlanLastSaved": "Jun 18, 2026, 12:00 AM",
+    "rootCauseLastSavedBy": "zguermazi",
+    "timezone": "GMT+1"
+  },
+  "566568": {
+    "notes": [],
+    "isBlocked": false,
+    "history": [
+      {
+        "id": "vmnu8wtym",
+        "rootCause": "specific child test case is selected for rerun, only that child should execute\" and this behavior relies on the TestcaseChildDD parameter (which if empty the parent tc will be executed with all its children)",
+        "actionPlan": "TT ticket was opened and the script was updated the handle this case",
+        "actionStatus": "implemented",
+        "date": "Jun 18, 2026, 2:23 AM",
+        "timezone": "GMT+1",
+        "username": "zguermazi"
+      }
+    ],
+    "rootCause": "",
+    "actionPlan": "",
+    "actionStatus": "implemented",
+    "rootCauseLastSaved": "Jun 18, 2026, 2:23 AM",
+    "actionPlanLastSaved": "Jun 18, 2026, 2:23 AM",
+    "rootCauseLastSavedBy": "zguermazi",
+    "timezone": "GMT+1"
+  },
+  "570002": {
+    "notes": [],
+    "isBlocked": false,
+    "history": [
+      {
+        "id": "q6qpb72yu",
+        "rootCause": "Andisdk: trial license was used and expired after 30 days",
+        "actionPlan": "fix andisdk version for FV view to make sure that the new released version is working as expected",
+        "actionStatus": "implemented",
+        "date": "Jun 18, 2026, 2:38 AM",
+        "timezone": "GMT+1",
+        "username": "zguermazi"
+      }
+    ],
+    "rootCause": "",
+    "actionPlan": "",
+    "actionStatus": "implemented",
+    "rootCauseLastSaved": "Jun 18, 2026, 2:38 AM",
+    "actionPlanLastSaved": "Jun 18, 2026, 2:38 AM",
+    "rootCauseLastSavedBy": "zguermazi",
+    "timezone": "GMT+1"
+  },
+  "571508": {
+    "notes": [],
+    "isBlocked": false,
+    "history": [
+      {
+        "id": "o0qrbjc8b",
+        "rootCause": "The issue was observed only on taycan and ioniq due to nexus configuration change and dryrun failed during pip installations",
+        "actionPlan": "Nexus configuration fixed",
+        "actionStatus": "implemented",
+        "date": "Jun 18, 2026, 1:27 AM",
+        "timezone": "GMT+1",
+        "username": "zguermazi"
+      }
+    ],
+    "rootCause": "",
+    "actionPlan": "",
+    "actionStatus": "implemented",
+    "rootCauseLastSaved": "Jun 18, 2026, 1:27 AM",
+    "actionPlanLastSaved": "Jun 18, 2026, 1:27 AM",
+    "rootCauseLastSavedBy": "zguermazi",
+    "timezone": "GMT+1"
+  },
+  "572244": {
+    "notes": [],
+    "isBlocked": false,
+    "history": [
+      {
+        "id": "zyuow46q4",
+        "rootCause": "R&D_Issue: crash in the driver, cause the skip of the rest of tcs on the cluster",
+        "actionPlan": "DRV-517 -> fixed, However the BRM-516 still opened. to know the root cause, a reproduction of the issue is needed to check which frame was malformed packet",
+        "actionStatus": "implemented",
+        "date": "Jun 18, 2026, 2:35 AM",
+        "timezone": "GMT+1",
+        "username": "zguermazi"
+      }
+    ],
+    "rootCause": "",
+    "actionPlan": "",
+    "actionStatus": "implemented",
+    "rootCauseLastSaved": "Jun 18, 2026, 2:35 AM",
+    "actionPlanLastSaved": "Jun 18, 2026, 2:35 AM",
+    "rootCauseLastSavedBy": "zguermazi",
+    "timezone": "GMT+1"
+  },
+  "572254": {
+    "notes": [],
+    "isBlocked": false,
+    "history": [
+      {
+        "id": "kszj5tsge",
+        "rootCause": "IT_ISD_Regression: Gitlab update",
+        "actionPlan": "IT ticket raised to fix the issue immediately",
+        "actionStatus": "implemented",
+        "date": "Jun 18, 2026, 1:51 AM",
+        "timezone": "GMT+1",
+        "username": "zguermazi"
+      }
+    ],
+    "rootCause": "",
+    "actionPlan": "",
+    "actionStatus": "implemented",
+    "rootCauseLastSaved": "Jun 18, 2026, 1:51 AM",
+    "actionPlanLastSaved": "Jun 18, 2026, 1:51 AM",
+    "rootCauseLastSavedBy": "zguermazi",
+    "timezone": "GMT+1"
+  },
+  "576500": {
+    "notes": [],
+    "isBlocked": false,
+    "history": [
+      {
+        "id": "169lmocyi",
+        "rootCause": "HOPE-5420: configure new Ip for ALD ecu on someip Adapter",
+        "actionPlan": "Test on Mensa: before updating the systest TB",
+        "actionStatus": "implemented",
+        "date": "Jun 18, 2026, 12:58 AM",
+        "timezone": "GMT+1",
+        "username": "zguermazi"
+      }
+    ],
+    "rootCause": "",
+    "actionPlan": "",
+    "actionStatus": "implemented",
+    "rootCauseLastSaved": "Jun 18, 2026, 12:58 AM",
+    "actionPlanLastSaved": "Jun 18, 2026, 12:58 AM",
+    "rootCauseLastSavedBy": "zguermazi",
+    "timezone": "GMT+1"
+  },
+  "576945": {
+    "notes": [],
+    "isBlocked": false,
+    "history": [
+      {
+        "id": "9yiit7ufc",
+        "rootCause": "Patterns of regex was not respected",
+        "actionPlan": "Qual confirmed: Test_Infra_Sync_Processed",
+        "actionStatus": "implemented",
+        "date": "Jun 18, 2026, 10:16 AM",
+        "timezone": "GMT+1",
+        "username": "zguermazi"
+      }
+    ],
+    "rootCause": "",
+    "actionPlan": "",
+    "actionStatus": "implemented",
+    "rootCauseLastSaved": "Jun 18, 2026, 10:16 AM",
+    "actionPlanLastSaved": "Jun 18, 2026, 10:16 AM",
+    "rootCauseLastSavedBy": "zguermazi",
+    "timezone": "GMT+1"
+  },
+  "577110": {
+    "notes": [],
+    "isBlocked": false,
+    "history": [
+      {
+        "id": "bn8os8b6z",
+        "rootCause": "to be checked with yassine why MTF ISD Regression",
+        "actionPlan": "",
+        "actionStatus": "not_yet",
+        "date": "Jun 18, 2026, 1:58 AM",
+        "timezone": "GMT+1",
+        "username": "zguermazi"
+      }
+    ],
+    "rootCause": "",
+    "actionPlan": "",
+    "actionStatus": "not_yet",
+    "rootCauseLastSaved": "Jun 18, 2026, 1:58 AM",
+    "actionPlanLastSaved": "Jun 18, 2026, 1:58 AM",
+    "rootCauseLastSavedBy": "zguermazi",
+    "timezone": "GMT+1"
+  },
+  "577330": {
+    "notes": [],
+    "isBlocked": false,
+    "rootCause": "",
+    "actionPlan": "",
+    "actionStatus": "not_yet",
+    "rootCauseLastSaved": "Jun 18, 2026, 8:51 AM",
+    "actionPlanLastSaved": "Jun 18, 2026, 8:51 AM",
+    "timezone": "GMT+1",
+    "history": [
+      {
+        "id": "cbhnu0x4m",
+        "rootCause": "callback call multiple threads",
+        "actionPlan": "Add api to enable high logging level in case of need.",
+        "actionStatus": "not_yet",
+        "date": "Jun 18, 2026, 8:51 AM",
+        "timezone": "GMT+1",
+        "username": "yriahi"
+      },
+      {
+        "id": "nr3u5pboe",
+        "rootCause": "callback call multiple threads",
+        "actionPlan": "Add api to enable high logging level in case of need",
+        "actionStatus": "ongoing",
+        "date": "Jun 17, 2026, 11:55 PM",
+        "timezone": "GMT+1",
+        "username": "zguermazi"
+      },
+      {
+        "id": "3w9qsgn7f",
+        "rootCause": "",
+        "actionPlan": "Revert back the high logging level and validate the suite of fusi_lce + intake",
+        "actionStatus": "ongoing",
+        "date": "Jun 17, 2026, 11:50 PM",
+        "timezone": "GMT+1",
+        "username": "zguermazi"
+      },
+      {
+        "id": "1xaxdvfyg",
+        "rootCause": "callback call multiple threads",
+        "actionPlan": "Add api to enable high logging level in case of need",
+        "actionStatus": "ongoing",
+        "date": "Jun 4, 2026, 4:14 PM",
+        "timezone": "GMT+1"
+      }
+    ],
+    "rootCauseLastSavedBy": "yriahi"
+  },
+  "585082": {
+    "notes": [],
+    "isBlocked": false,
+    "history": [
+      {
+        "id": "tcqxqv4bd",
+        "rootCause": "Wrong handling or configuration: Vlan was not configured on EES5 due to Moving 10BaseT1 from Orion to Lupus: HOPE-5304",
+        "actionPlan": "the changes for port 7 were not done, the vlan was configured",
+        "actionStatus": "implemented",
+        "date": "Jun 18, 2026, 12:49 AM",
+        "timezone": "GMT+1",
+        "username": "zguermazi"
+      }
+    ],
+    "rootCause": "",
+    "actionPlan": "",
+    "actionStatus": "implemented",
+    "rootCauseLastSaved": "Jun 18, 2026, 12:49 AM",
+    "actionPlanLastSaved": "Jun 18, 2026, 12:49 AM",
+    "rootCauseLastSavedBy": "zguermazi",
+    "timezone": "GMT+1"
+  },
+  "586007": {
+    "notes": [
+      {
+        "id": "prwwqwbhw",
+        "text": "not yet started",
+        "date": "6/4/2026, 9:34:36 AM"
+      },
+      {
+        "id": "87ovcifp2",
+        "text": "need analysis",
+        "date": "6/10/2026, 9:39:57 AM",
+        "username": "yriahi"
+      }
+    ],
+    "isBlocked": false
+  },
+  "589064": {
+    "notes": [
+      {
+        "id": "o6r471syd",
+        "text": "Should be rejected today",
+        "date": "6/3/2026, 9:42:42 AM"
+      }
+    ],
+    "isBlocked": false
+  },
+  "589497": {
+    "notes": [],
+    "isBlocked": false,
+    "history": [
+      {
+        "id": "g1hdchakz",
+        "rootCause": "ANDISDK concurrent loading sharpcap.dll",
+        "actionPlan": "Use AndiSDK 2.2.5",
+        "actionStatus": "implemented",
+        "date": "Jun 8, 2026, 5:53 PM",
+        "timezone": "GMT+1"
+      }
+    ],
+    "rootCause": "",
+    "actionPlan": "",
+    "actionStatus": "implemented",
+    "rootCauseLastSaved": "Jun 8, 2026, 5:53 PM",
+    "actionPlanLastSaved": "Jun 8, 2026, 5:53 PM",
+    "timezone": "GMT+1"
+  },
+  "589637": {
+    "notes": [
+      {
+        "id": "dfi281b8d",
+        "text": "ongoing",
+        "date": "6/3/2026, 9:44:02 AM"
+      },
+      {
+        "id": "bnj3oxlgm",
+        "text": "need to reserve mensa",
+        "date": "6/8/2026, 9:37:05 AM"
+      }
+    ],
+    "isBlocked": false
+  },
+  "589642": {
+    "notes": [
+      {
+        "id": "opiqn2wir",
+        "text": "ongoing",
+        "date": "6/3/2026, 9:44:03 AM"
+      },
+      {
+        "id": "xxlpx9zob",
+        "text": "need to reserve mensa",
+        "date": "6/8/2026, 9:37:07 AM"
+      }
+    ],
+    "isBlocked": false
+  },
+  "590980": {
+    "notes": [],
+    "isBlocked": false,
+    "history": [],
+    "rootCause": "",
+    "actionPlan": "",
+    "actionStatus": "not_yet",
+    "rootCauseLastSaved": "Jun 9, 2026, 12:01 PM",
+    "actionPlanLastSaved": "Jun 9, 2026, 12:01 PM",
+    "timezone": "GMT+1"
+  },
+  "591239": {
+    "notes": [],
+    "isBlocked": false,
+    "history": [],
+    "rootCause": "",
+    "actionPlan": "",
+    "actionStatus": "not_yet",
+    "rootCauseLastSaved": "Jun 9, 2026, 11:59 AM",
+    "actionPlanLastSaved": "Jun 9, 2026, 11:59 AM",
+    "timezone": "GMT+1"
+  },
+  "591283": {
+    "notes": [
+      {
+        "id": "0q0upt7v5",
+        "text": "still understanding the spec",
+        "date": "6/4/2026, 9:34:21 AM"
+      },
+      {
+        "id": "1yzk8yhub",
+        "text": "ongoing",
+        "date": "6/10/2026, 9:40:01 AM",
+        "username": "yriahi"
+      }
+    ],
+    "isBlocked": false
+  },
+  "592854": {
+    "notes": [
+      {
+        "id": "lpv44pj3m",
+        "text": "not yet started",
+        "date": "6/4/2026, 9:34:30 AM"
+      }
+    ],
+    "isBlocked": false
+  },
+  "594992": {
+    "notes": [
+      {
+        "id": "dog0nl2za",
+        "text": "not yet started",
+        "date": "6/4/2026, 9:34:34 AM"
+      }
+    ],
+    "isBlocked": false
+  },
+  "599245": {
+    "notes": [],
+    "isBlocked": false,
+    "history": [
+      {
+        "id": "1s5urolyr",
+        "rootCause": "Cable Harness: Pwr5V0Pressure connected to B3Ch4 intead of B3Ch5 (Cable Harness)",
+        "actionPlan": "MTS Calibration: HOPE-4166",
+        "actionStatus": "implemented",
+        "date": "Jun 18, 2026, 12:40 AM",
+        "timezone": "GMT+1",
+        "username": "zguermazi"
+      },
+      {
+        "id": "1z9m1keh4",
+        "rootCause": "",
+        "actionPlan": "MTS Calibration: https://jira.technica-engineering.net/browse/HOPE-4166",
+        "actionStatus": "not_yet",
+        "date": "Jun 18, 2026, 12:39 AM",
+        "timezone": "GMT+1",
+        "username": "zguermazi"
+      },
+      {
+        "id": "3onezj7ut",
+        "rootCause": "Cable Harness: Pwr5V0Pressure connected to B3Ch4 intead of B3Ch5 (Cable Harness)",
+        "actionPlan": "Connected Pwr5V0Pressure to B3Ch5 (Cable Harness) on Ara TB",
+        "actionStatus": "implemented",
+        "date": "Jun 18, 2026, 12:34 AM",
+        "timezone": "GMT+1",
+        "username": "zguermazi"
+      }
+    ],
+    "rootCause": "",
+    "actionPlan": "",
+    "actionStatus": "implemented",
+    "rootCauseLastSaved": "Jun 18, 2026, 12:40 AM",
+    "actionPlanLastSaved": "Jun 18, 2026, 12:40 AM",
+    "rootCauseLastSavedBy": "zguermazi",
+    "timezone": "GMT+1"
+  }
+}
