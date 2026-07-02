@@ -11636,7 +11636,19 @@ export default function App() {
                     </div>
 
                     <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-5">
-                      {comparison.headlineCards.map((metric) => (
+                      {comparison.headlineCards.map((metric) => {
+                        const countByProject = (issues: JiraIssue[]) => {
+                          let tef = 0, hope = 0, cip = 0;
+                          (issues || []).forEach((i) => {
+                            if (i.key.startsWith("TEF-")) tef++;
+                            else if (i.key.startsWith("HOPE-")) hope++;
+                            else if (i.key.startsWith("CIP-")) cip++;
+                          });
+                          return { tef, hope, cip };
+                        };
+                        const q2Proj = countByProject(metric.q2Issues);
+                        const q3Proj = countByProject(metric.q3Issues);
+                        return (
                         <div key={metric.id} className="bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-3xl p-6 shadow-sm hover:shadow-md transition-all group">
                           <div className="flex items-start justify-between gap-4 mb-5">
                             <div>
@@ -11656,6 +11668,11 @@ export default function App() {
                             >
                               <span className="text-[10px] uppercase tracking-widest font-black text-blue-500">Q2</span>
                               <span className="block text-3xl font-black text-blue-700 dark:text-blue-300 mt-1">{metric.q2}</span>
+                              <div className="flex flex-wrap gap-1.5 mt-2 text-[10px] font-bold">
+                                <span className="text-blue-600">TEF: {q2Proj.tef}</span>
+                                <span className="text-purple-600">HOPE: {q2Proj.hope}</span>
+                                <span className="text-amber-600">CIP: {q2Proj.cip}</span>
+                              </div>
                             </button>
                             <button
                               type="button"
@@ -11664,10 +11681,16 @@ export default function App() {
                             >
                               <span className="text-[10px] uppercase tracking-widest font-black text-cyan-500">Q3</span>
                               <span className="block text-3xl font-black text-cyan-700 dark:text-cyan-300 mt-1">{metric.q3}</span>
+                              <div className="flex flex-wrap gap-1.5 mt-2 text-[10px] font-bold">
+                                <span className="text-blue-600">TEF: {q3Proj.tef}</span>
+                                <span className="text-purple-600">HOPE: {q3Proj.hope}</span>
+                                <span className="text-amber-600">CIP: {q3Proj.cip}</span>
+                              </div>
                             </button>
                           </div>
                         </div>
-                      ))}
+                        );
+                      })}
                     </div>
 
                     <div className="grid grid-cols-1 xl:grid-cols-12 gap-6">
