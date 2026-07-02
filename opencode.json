@@ -10,6 +10,11 @@
       "type": "local",
       "command": ["cmd", "/c", "npx", "-y", "@modelcontextprotocol/server-sequential-thinking"],
       "enabled": true
+    },
+    "ascii-charts": {
+      "type": "local",
+      "command": ["cmd", "/c", "mcp-ascii-charts"],
+      "enabled": true
     }
   }
 }

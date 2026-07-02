@@ -11648,6 +11648,9 @@ export default function App() {
                         };
                         const q2Proj = countByProject(metric.q2Issues);
                         const q3Proj = countByProject(metric.q3Issues);
+                        const q2Total = q2Proj.tef + q2Proj.hope + q2Proj.cip;
+                        const q3Total = q3Proj.tef + q3Proj.hope + q3Proj.cip;
+                        const pct = (v: number, t: number) => t > 0 ? ` (${((v / t) * 100).toFixed(0)}%)` : "";
                         return (
                         <div key={metric.id} className="bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-3xl p-6 shadow-sm hover:shadow-md transition-all group">
                           <div className="flex items-start justify-between gap-4 mb-5">
@@ -11669,10 +11672,15 @@ export default function App() {
                               <span className="text-[10px] uppercase tracking-widest font-black text-blue-500">Q2</span>
                               <span className="block text-3xl font-black text-blue-700 dark:text-blue-300 mt-1">{metric.q2}</span>
                               <div className="flex flex-wrap gap-1.5 mt-2 text-[10px] font-bold">
-                                <span className="text-blue-600">TEF: {q2Proj.tef}</span>
-                                <span className="text-purple-600">HOPE: {q2Proj.hope}</span>
-                                <span className="text-amber-600">CIP: {q2Proj.cip}</span>
+                                <span className="text-blue-600">TEF: {q2Proj.tef}{pct(q2Proj.tef, q2Total)}</span>
+                                <span className="text-purple-600">HOPE: {q2Proj.hope}{pct(q2Proj.hope, q2Total)}</span>
+                                <span className="text-amber-600">CIP: {q2Proj.cip}{pct(q2Proj.cip, q2Total)}</span>
                               </div>
+                              {metric.id === "regression" && q2Total > 0 && (
+                                <span className="mt-1 inline-flex items-center gap-1 text-[9px] font-bold text-blue-600/60 hover:text-blue-600 transition-colors cursor-pointer" onClick={(e) => { e.stopPropagation(); setPiPlanningTab("q2"); }}>
+                                  → View Q2 Metrics
+                                </span>
+                              )}
                             </button>
                             <button
                               type="button"
@@ -11682,11 +11690,36 @@ export default function App() {
                               <span className="text-[10px] uppercase tracking-widest font-black text-cyan-500">Q3</span>
                               <span className="block text-3xl font-black text-cyan-700 dark:text-cyan-300 mt-1">{metric.q3}</span>
                               <div className="flex flex-wrap gap-1.5 mt-2 text-[10px] font-bold">
-                                <span className="text-blue-600">TEF: {q3Proj.tef}</span>
-                                <span className="text-purple-600">HOPE: {q3Proj.hope}</span>
-                                <span className="text-amber-600">CIP: {q3Proj.cip}</span>
+                                <span className="text-blue-600">TEF: {q3Proj.tef}{pct(q3Proj.tef, q3Total)}</span>
+                                <span className="text-purple-600">HOPE: {q3Proj.hope}{pct(q3Proj.hope, q3Total)}</span>
+                                <span className="text-amber-600">CIP: {q3Proj.cip}{pct(q3Proj.cip, q3Total)}</span>
                               </div>
+                              {(metric.id === "regression" || metric.id === "rejected") && q3Total > 0 && (
+                                <span className="mt-1 inline-flex items-center gap-1 text-[9px] font-bold text-cyan-600/60 hover:text-cyan-600 transition-colors cursor-pointer" onClick={(e) => { e.stopPropagation(); setPiPlanningTab("q3"); }}>
+                                  → View Q3 Metrics
+                                </span>
+                              )}
                             </button>
+                          </div>
+                          <div className="mt-3 h-20 w-full">
+                            <ResponsiveContainer width="100%" height="100%">
+                              <BarChart data={[
+                                { name: 'TEF', Q2: q2Proj.tef, Q3: q3Proj.tef },
+                                { name: 'HOPE', Q2: q2Proj.hope, Q3: q3Proj.hope },
+                                { name: 'CIP', Q2: q2Proj.cip, Q3: q3Proj.cip },
+                              ]} margin={{ top: 4, right: 4, left: 4, bottom: 0 }}>
+                                <CartesianGrid strokeDasharray="3 3" stroke="oklch(0 0 0 / 0.06)" />
+                                <XAxis dataKey="name" tick={{ fontSize: 9, fontWeight: 700 }} axisLine={false} tickLine={false} />
+                                <YAxis hide />
+                                <Tooltip
+                                  contentStyle={{ fontSize: 11, borderRadius: 8, border: '1px solid oklch(0 0 0 / 0.1)', boxShadow: '0 2px 8px oklch(0 0 0 / 0.08)' }}
+                                  formatter={(value: number) => [value, 'Issues']}
+                                />
+                                <Legend iconType="circle" wrapperStyle={{ fontSize: 9, fontWeight: 700 }} />
+                                <Bar dataKey="Q2" fill="#3b82f6" radius={[3, 3, 0, 0]} maxBarSize={16} />
+                                <Bar dataKey="Q3" fill="#06b6d4" radius={[3, 3, 0, 0]} maxBarSize={16} />
+                              </BarChart>
+                            </ResponsiveContainer>
                           </div>
                         </div>
                         );
