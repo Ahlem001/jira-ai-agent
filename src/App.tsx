@@ -7439,7 +7439,7 @@ export default function App() {
                                         key={issue.key}
                                         href={getJiraLink(
                                           config?.url ||
-                                            "https://jira.technica-engineering.net",
+                                            "https://qwen-test.atlassian.net",
                                           issue.key,
                                         )}
                                         target="_blank"
@@ -12963,7 +12963,7 @@ function SidebarItem({
 }
 
 function SetupView({ onFinish }: { onFinish: (c: JiraConfig) => void }) {
-  const [url] = useState("https://jira.technica-engineering.net");
+  const [url] = useState("https://qwen-test.atlassian.net");
   const [email, setEmail] = useState("");
   const [token, setToken] = useState("");
   const [status, setStatus] = useState<

@@ -3,6 +3,7 @@ import path from "path";
 import { createServer as createViteServer } from "vite";
 import axios from "axios";
 import fs from "fs";
+import open from "open";
 
 async function startServer() {
   const app = express();
@@ -73,9 +74,15 @@ async function startServer() {
   // Jira Proxy Endpoint
   app.post("/api/jira/proxy", async (req, res) => {
     const { email, token, method, path: jiraPath, params, data } = req.body;
+    console.log("JIRA REQUEST:");
+    console.log({
+    email,
+    path:jiraPath,
+    method
+    });
     
     // Always use the fixed Jira URL
-    const baseUrl = "https://jira.technica-engineering.net";
+    const baseUrl = "https://qwen-test.atlassian.net";
 
     if (!token) {
       return res.status(400).json({ error: "Missing Jira Token" });
@@ -92,19 +99,34 @@ async function startServer() {
     }
 
     try {
-      const response = await axios({
-        method: method || "GET",
-        url: `${baseUrl}${jiraPath}`,
-        headers: {
-          Authorization: authHeader,
-          Accept: "application/json",
-          "Content-Type": "application/json",
-          "X-Atlassian-Token": "no-check"
-        },
-        params,
-        data,
-        timeout: 30000 // 30 second timeout for potentially slow Data Center searches
-      });
+      console.log({
+          email,
+          tokenLength: token?.length,
+          jiraPath,
+          method,
+          baseUrl,
+        });
+      console.log("BASE URL:", baseUrl);
+      console.log("FULL URL:", `${baseUrl}${jiraPath}`);
+
+        console.log("AUTH TYPE:", authHeader.startsWith("Basic"));
+        console.log("AUTH LENGTH:", authHeader.length);  
+        console.log("HTTP_PROXY:", process.env.HTTP_PROXY);
+        console.log("HTTPS_PROXY:", process.env.HTTPS_PROXY);   
+        const response = await axios({
+            method: method || "GET",
+            url: `${baseUrl}${jiraPath}`,
+            headers: {
+              Authorization: authHeader,
+              Accept: "application/json",
+              "Content-Type": "application/json",
+              "User-Agent": "Mozilla/5.0"
+            },
+            params,
+            ...(method !== "GET" && { data }),
+            timeout: 30000,
+            proxy: false
+          });
       res.json(response.data);
     } catch (error: any) {
       console.error("Jira Proxy Error:", {
@@ -150,8 +172,10 @@ async function startServer() {
   }
 
   app.listen(PORT, "0.0.0.0", () => {
-    console.log(`Server running on http://localhost:${PORT}`);
-  });
+  const url = `http://localhost:${PORT}`;
+  console.log(`Server running on ${url}`);
+  open(url);
+});
 }
 
 startServer();
