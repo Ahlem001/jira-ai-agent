@@ -35,10 +35,14 @@ export interface JiraIssue {
     customfield_10006?: number;
     customfield_10101?: number;
     customfield_10508?: number;
-    customfield_10900?: string; // Project Interface
-    customfield_15300?: string; // Regression (Yes/No)
-    customfield_11300?: any;    // BUG Label
-    customfield_10500?: any;    // Sprint
+    // IDs projet PT (Jira qwen-test) — mapping champs encadrant → PT
+    customfield_10108?: string; // Project Interface (ex. 10900)
+    customfield_10109?: string; // Regression Yes/No (ex. 15300)
+    customfield_10020?: any; // Sprint Cloud (ex. 10500 chez encadrant)
+    customfield_10900?: string; // legacy Project Interface
+    customfield_15300?: string; // legacy Regression
+    customfield_11300?: any; // BUG Label
+    customfield_10500?: any; // legacy Sprint
     labels: string[];
     resolution: { name: string } | null;
     resolutiondate?: string | null;

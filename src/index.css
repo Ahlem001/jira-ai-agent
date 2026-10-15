@@ -1,15 +1,285 @@
 @import "tailwindcss";
 @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500;700&display=swap');
 
+/* Dark mode via class .dark sur <html> */
+@custom-variant dark (&:where(.dark, .dark *));
+
 @theme {
   --font-sans: "Inter", ui-sans-serif, system-ui, sans-serif;
   --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
 }
 
 @layer base {
-  body {
-    @apply font-sans antialiased text-slate-800 bg-slate-50;
+  html {
+    color-scheme: light;
   }
+
+  html.dark {
+    color-scheme: dark;
+  }
+
+  body {
+    @apply font-sans antialiased bg-slate-50 transition-colors duration-300;
+    color: #0f172a; /* navy / slate-900 — pas de gris pâle */
+  }
+
+  html.dark body {
+    @apply text-slate-100 bg-slate-950;
+  }
+
+  html.dark input,
+  html.dark textarea,
+  html.dark select {
+    color-scheme: dark;
+  }
+}
+
+/*
+  LIGHT MODE — texte noir / bleu marine UNIQUEMENT dans le contenu principal
+  (la sidebar .app-sidebar n'est PAS touchée)
+*/
+html:not(.dark) {
+  --fg-text: #0f172a; /* slate-900 navy */
+  --fg-muted: #1e3a5f; /* bleu marine */
+  --fg-soft: #1e293b; /* slate-800 */
+}
+
+html:not(.dark) main .text-slate-900,
+html:not(.dark) main .text-slate-800,
+html:not(.dark) main .text-slate-700,
+html:not(.dark) main .text-slate-600,
+html:not(.dark) main .text-slate-500,
+html:not(.dark) main .text-slate-400,
+html:not(.dark) main .text-zinc-900,
+html:not(.dark) main .text-zinc-800,
+html:not(.dark) main .text-zinc-700,
+html:not(.dark) main .text-zinc-600,
+html:not(.dark) main .text-zinc-500,
+html:not(.dark) main .text-zinc-400,
+html:not(.dark) main .text-gray-900,
+html:not(.dark) main .text-gray-800,
+html:not(.dark) main .text-gray-700,
+html:not(.dark) main .text-gray-600,
+html:not(.dark) main .text-gray-500,
+html:not(.dark) main .text-gray-400 {
+  color: var(--fg-text) !important;
+}
+
+/* Labels / secondary → bleu marine (contenu seulement) */
+html:not(.dark) main .text-slate-500,
+html:not(.dark) main .text-slate-400,
+html:not(.dark) main .text-zinc-500,
+html:not(.dark) main .text-zinc-400,
+html:not(.dark) main .text-gray-500,
+html:not(.dark) main .text-gray-400 {
+  color: var(--fg-muted) !important;
+}
+
+html:not(.dark) main input:not([type="checkbox"]):not([type="radio"]),
+html:not(.dark) main select,
+html:not(.dark) main textarea {
+  color: var(--fg-text) !important;
+}
+
+html:not(.dark) main input::placeholder,
+html:not(.dark) main textarea::placeholder {
+  color: #334155 !important;
+}
+
+/* Liens restent bleus (contenu seulement) */
+html:not(.dark) main .text-blue-500,
+html:not(.dark) main .text-blue-600,
+html:not(.dark) main .text-indigo-500,
+html:not(.dark) main .text-indigo-600 {
+  color: #1d4ed8 !important;
+}
+
+html:not(.dark) main .text-white {
+  color: #ffffff !important;
+}
+
+html:not(.dark) main .text-emerald-500,
+html:not(.dark) main .text-emerald-600,
+html:not(.dark) main .text-emerald-700 {
+  color: #047857 !important;
+}
+
+html:not(.dark) main .text-rose-500,
+html:not(.dark) main .text-rose-600,
+html:not(.dark) main .text-red-500,
+html:not(.dark) main .text-red-600 {
+  color: #be123c !important;
+}
+
+html:not(.dark) main .text-amber-500,
+html:not(.dark) main .text-amber-600,
+html:not(.dark) main .text-orange-500,
+html:not(.dark) main .text-orange-600 {
+  color: #c2410c !important;
+}
+
+/* Sidebar intacte — styles d'origine (light + dark) */
+.app-sidebar,
+html.dark .app-sidebar {
+  color: #e2e8f0;
+}
+.app-sidebar .text-white,
+html.dark .app-sidebar .text-white {
+  color: #ffffff !important;
+}
+.app-sidebar .text-blue-400,
+html.dark .app-sidebar .text-blue-400 {
+  color: #60a5fa !important;
+}
+.app-sidebar .text-slate-400,
+html.dark .app-sidebar .text-slate-400 {
+  color: #94a3b8 !important;
+}
+.app-sidebar .text-slate-500,
+html.dark .app-sidebar .text-slate-500 {
+  color: #64748b !important;
+}
+.app-sidebar .text-slate-200,
+html.dark .app-sidebar .text-slate-200 {
+  color: #e2e8f0 !important;
+}
+.app-sidebar .text-slate-300,
+html.dark .app-sidebar .text-slate-300 {
+  color: #cbd5e1 !important;
+}
+.app-sidebar .bg-white,
+html.dark .app-sidebar .bg-white {
+  background-color: #ffffff !important;
+}
+
+/*
+  Filet de sécurité dark: composants restés blancs / texte trop gris
+  (complète les classes dark: déjà présentes dans le JSX)
+*/
+html.dark {
+  --fg-card: #0f172a; /* slate-900 */
+  --fg-card-2: #1e293b; /* slate-800 */
+  --fg-text: #f1f5f9; /* slate-100 */
+  --fg-muted: #cbd5e1; /* slate-300 — lisible, confortable */
+  --fg-border: #334155; /* slate-700 */
+}
+
+/* Cartes / panneaux encore en blanc */
+html.dark .bg-white {
+  background-color: var(--fg-card) !important;
+  color: var(--fg-text);
+}
+
+html.dark .bg-slate-50,
+html.dark .bg-zinc-50,
+html.dark .bg-gray-50,
+html.dark [class*="bg-slate-50/"],
+html.dark [class*="bg-zinc-50/"] {
+  background-color: #0f172a !important; /* slate-900 — plus de bandeau gris clair */
+  color: var(--fg-text);
+}
+
+html.dark .bg-slate-100,
+html.dark .bg-zinc-100,
+html.dark .bg-gray-100 {
+  background-color: var(--fg-card-2) !important;
+  color: var(--fg-text);
+}
+
+/* Texte sombre → clair */
+html.dark .text-slate-900,
+html.dark .text-slate-800,
+html.dark .text-slate-700,
+html.dark .text-zinc-900,
+html.dark .text-zinc-800,
+html.dark .text-zinc-700,
+html.dark .text-gray-900,
+html.dark .text-gray-800,
+html.dark .text-gray-700 {
+  color: var(--fg-text) !important;
+}
+
+/* Gris faible → plus visible (confort yeux) */
+html.dark .text-slate-600,
+html.dark .text-slate-500,
+html.dark .text-slate-400,
+html.dark .text-zinc-600,
+html.dark .text-zinc-500,
+html.dark .text-zinc-400,
+html.dark .text-gray-600,
+html.dark .text-gray-500,
+html.dark .text-gray-400 {
+  color: var(--fg-muted) !important;
+}
+
+/* Bordures claires → slate */
+html.dark .border-slate-100,
+html.dark .border-slate-200,
+html.dark .border-zinc-100,
+html.dark .border-zinc-200,
+html.dark .border-gray-100,
+html.dark .border-gray-200 {
+  border-color: var(--fg-border) !important;
+}
+
+/* Inputs / selects dans les filtres */
+html.dark input:not([type="checkbox"]):not([type="radio"]),
+html.dark select,
+html.dark textarea {
+  background-color: #020617 !important;
+  color: var(--fg-text) !important;
+  border-color: var(--fg-border) !important;
+}
+
+html.dark input::placeholder,
+html.dark textarea::placeholder {
+  color: #94a3b8 !important; /* slate-400 */
+}
+
+html.dark .bg-zinc-200,
+html.dark .bg-slate-200,
+html.dark .bg-gray-200 {
+  background-color: #334155 !important; /* slate-700 */
+  color: #f1f5f9 !important;
+}
+
+/* Ne pas écraser le texte blanc volontaire (boutons colorés) */
+html.dark .text-white {
+  color: #ffffff !important;
+}
+
+html.dark .bg-blue-50,
+html.dark .bg-indigo-50,
+html.dark .bg-sky-50 {
+  background-color: rgb(30 58 138 / 0.35) !important;
+}
+
+html.dark .bg-emerald-50 {
+  background-color: rgb(6 78 59 / 0.35) !important;
+}
+
+html.dark .bg-rose-50,
+html.dark .bg-red-50,
+html.dark .bg-orange-50,
+html.dark .bg-amber-50 {
+  background-color: rgb(127 29 29 / 0.3) !important;
+}
+
+/* Charts axes Recharts */
+html.dark .recharts-cartesian-axis-tick text,
+html.dark .recharts-legend-item-text,
+html.dark .recharts-text {
+  fill: #cbd5e1 !important;
+}
+
+html.dark .recharts-cartesian-grid line {
+  stroke: #334155 !important;
+}
+
+/* Hover lignes */
+html.dark .hover\:bg-zinc-50:hover,
+html.dark .hover\:bg-slate-50:hover {
+  background-color: rgb(30 41 59 / 0.55) !important;
 }
 
 .animate-spin {

@@ -1,119 +1,174 @@
 import React, { useState, useMemo } from "react";
-import { 
-  ClipboardList, Search, Filter, RefreshCw, CheckCircle, Clock, 
-  ExternalLink, BarChart3, Edit3, ArrowUpRight, HelpCircle, AlertTriangle, Play,
-  Download
+import {
+  ClipboardList,
+  Search,
+  Filter,
+  RefreshCw,
+  ExternalLink,
+  BarChart3,
+  Edit3,
+  Download,
 } from "lucide-react";
 import * as XLSX from "xlsx";
 import { JiraIssue } from "../types/jira";
 import { TicketAnalysis } from "./TicketAnalysis";
 
 interface PiPlanningAnalysisProps {
+  // ============================================================
+  // PT REGRESSION DATA ONLY
+  // ============================================================
+
   piPlanningCustomIssues: JiraIssue[];
+  piPlanningPotentialIssues?: JiraIssue[];
+  piPlanningNoRegressionIssues?: JiraIssue[];
   piPlanningItRegressionIssues: JiraIssue[];
   piPlanningMtfRegressionIssues: JiraIssue[];
   piPlanningHwIssues: JiraIssue[];
   piPlanningRdIssues: JiraIssue[];
   piPlanningAndiSdkIssues: JiraIssue[];
-  piPlanningNoRegressionIssues: JiraIssue[];
-  piPlanningCustomIssuesQ3: JiraIssue[];
-  piPlanningItRegressionIssuesQ3: JiraIssue[];
-  piPlanningMtfRegressionIssuesQ3: JiraIssue[];
-  piPlanningHwIssuesQ3: JiraIssue[];
-  piPlanningRdIssuesQ3: JiraIssue[];
-  piPlanningAndiSdkIssuesQ3: JiraIssue[];
-  piPlanningNoRegressionIssuesQ3: JiraIssue[];
+
+  // ============================================================
+  // ANALYSIS FEEDBACK
+  // ============================================================
+
   issueFeedback: Record<string, any>;
   updateFeedbackForIssue: (issueId: string, updates: any) => void;
   isLoading: boolean;
+  isDarkTheme?: boolean;
 }
 
 export const PiPlanningAnalysis: React.FC<PiPlanningAnalysisProps> = ({
   piPlanningCustomIssues = [],
+  piPlanningPotentialIssues = [],
+  piPlanningNoRegressionIssues = [],
   piPlanningItRegressionIssues = [],
   piPlanningMtfRegressionIssues = [],
   piPlanningHwIssues = [],
   piPlanningRdIssues = [],
   piPlanningAndiSdkIssues = [],
-  piPlanningNoRegressionIssues = [],
-  piPlanningCustomIssuesQ3 = [],
-  piPlanningItRegressionIssuesQ3 = [],
-  piPlanningMtfRegressionIssuesQ3 = [],
-  piPlanningHwIssuesQ3 = [],
-  piPlanningRdIssuesQ3 = [],
-  piPlanningAndiSdkIssuesQ3 = [],
-  piPlanningNoRegressionIssuesQ3 = [],
+
   issueFeedback = {},
   updateFeedbackForIssue,
   isLoading = false,
+  isDarkTheme = true,
 }) => {
-  // Local UI filters state
-  const [searchTerm, setSearchTerm] = useState("");
-  const [selectedProject, setSelectedProject] = useState<"All" | "TEF" | "HOPE" | "CIP">("All");
-  const [selectedType, setSelectedType] = useState<string>("All");
-  const [selectedStatus, setSelectedStatus] = useState<string>("All");
-  const [activeQuarter, setActiveQuarter] = useState<"Q2" | "Q3" | "Q4">("Q2");
-  
-  // Track currently active ticket for the Analysis Workspace Modal
-  const [analyzingTicket, setAnalyzingTicket] = useState<{ id: string; key: string } | null>(null);
+  // ============================================================
+  // LOCAL UI STATE
+  // ============================================================
 
-  // Helper to retrieve saved Jira Config URL for direct linking
+  const [searchTerm, setSearchTerm] = useState("");
+  const [selectedType, setSelectedType] = useState<string>("All");
+  const [selectedStatus, setSelectedStatus] =
+    useState<string>("All");
+
+  const [analyzingTicket, setAnalyzingTicket] = useState<{
+    id: string;
+    key: string;
+  } | null>(null);
+
+  // ============================================================
+  // JIRA URL
+  // ============================================================
+
   const getJiraConfigUrl = (): string => {
     try {
       const saved = localStorage.getItem("jira_config");
+
       if (saved) {
         const parsed = JSON.parse(saved);
         return parsed.url || "";
       }
-    } catch (e) {
-      // Ignore
+    } catch {
+      // Ignore localStorage errors
     }
+
     return "";
   };
-  
+
   const jiraBaseUrl = getJiraConfigUrl();
 
-  // 1. Unify all regressions into a single structured list
+  // ============================================================
+  // CONSOLIDATED PT TICKETS
+  // ============================================================
+
   const consolidatedTickets = useMemo(() => {
     const list: Array<{
       issue: JiraIssue;
       regressionType: string;
-      project: "TEF" | "HOPE" | "CIP" | string;
     }> = [];
 
-    const addSet = (issues: JiraIssue[], type: string) => {
+    const addSet = (
+      issues: JiraIssue[],
+      type: string
+    ) => {
       issues.forEach((issue) => {
         if (!issue || !issue.key) return;
-        
-        let project = "TEF";
-        if (issue.key.startsWith("HOPE-")) project = "HOPE";
-        else if (issue.key.startsWith("CIP-")) project = "CIP";
-        else project = issue.key.split("-")[0] || "TEF";
 
         list.push({
           issue,
           regressionType: type,
-          project,
         });
       });
     };
 
-    addSet(piPlanningCustomIssues, "Confirmed Regression");
-    addSet(piPlanningItRegressionIssues, "IT ISD Regression");
-    addSet(piPlanningMtfRegressionIssues, "MTF ISD Regression");
-    addSet(piPlanningHwIssues, "HW Issues");
-    addSet(piPlanningRdIssues, "R&D Issues");
-    addSet(piPlanningAndiSdkIssues, "AndiSDK Issues");
+    addSet(
+      piPlanningCustomIssues,
+      "Confirmed Regression"
+    );
 
-    // Remove duplicates if any ticket falls into multiple categories
+    addSet(
+      piPlanningPotentialIssues,
+      "Potential Regression"
+    );
+
+    addSet(
+      piPlanningNoRegressionIssues,
+      "No Regression"
+    );
+
+    addSet(
+      piPlanningItRegressionIssues,
+      "IT ISD Regression"
+    );
+
+    addSet(
+      piPlanningMtfRegressionIssues,
+      "MTF ISD Regression"
+    );
+
+    addSet(
+      piPlanningHwIssues,
+      "HW Issues"
+    );
+
+    addSet(
+      piPlanningRdIssues,
+      "R&D Issues"
+    );
+
+    addSet(
+      piPlanningAndiSdkIssues,
+      "AndiSDK Issues"
+    );
+
+    // ==========================================================
+    // REMOVE DUPLICATES
+    // ==========================================================
+
     const seen = new Set<string>();
+
     return list.filter((item) => {
-      if (seen.has(item.issue.id)) return false;
+      if (seen.has(item.issue.id)) {
+        return false;
+      }
+
       seen.add(item.issue.id);
       return true;
     });
   }, [
     piPlanningCustomIssues,
+    piPlanningPotentialIssues,
+    piPlanningNoRegressionIssues,
     piPlanningItRegressionIssues,
     piPlanningMtfRegressionIssues,
     piPlanningHwIssues,
@@ -121,195 +176,182 @@ export const PiPlanningAnalysis: React.FC<PiPlanningAnalysisProps> = ({
     piPlanningAndiSdkIssues,
   ]);
 
-  // Q3 consolidated tickets
-  const consolidatedTicketsQ3 = useMemo(() => {
-    const list: Array<{
-      issue: JiraIssue;
-      regressionType: string;
-      project: "TEF" | "HOPE" | "CIP" | string;
-    }> = [];
+  // ============================================================
+  // TICKET ANALYSIS DATA
+  // ============================================================
 
-    const addSet = (issues: JiraIssue[], type: string) => {
-      issues.forEach((issue) => {
-        if (!issue || !issue.key) return;
-        
-        let project = "TEF";
-        if (issue.key.startsWith("HOPE-")) project = "HOPE";
-        else if (issue.key.startsWith("CIP-")) project = "CIP";
-        else project = issue.key.split("-")[0] || "TEF";
+  const getTicketAnalysisData = (
+    issueId: string
+  ) => {
+    const feedback = issueFeedback[issueId] || {};
 
-        list.push({
-          issue,
-          regressionType: type,
-          project,
-        });
-      });
+    const hasHistory =
+      feedback.history &&
+      feedback.history.length > 0;
+
+    const rootCause = feedback.rootCause?.trim()
+      ? feedback.rootCause
+      : hasHistory
+      ? feedback.history[0].rootCause
+      : "";
+
+    const actionPlan = feedback.actionPlan?.trim()
+      ? feedback.actionPlan
+      : hasHistory
+      ? feedback.history[0].actionPlan
+      : "";
+
+    const status = feedback.actionStatus
+      ? feedback.actionStatus
+      : hasHistory
+      ? feedback.history[0].actionStatus
+      : "not_yet";
+
+    const username =
+      feedback.rootCauseLastSavedBy ||
+      (hasHistory
+        ? feedback.history[0].username
+        : "");
+
+    const isAnalysed = !!(
+      rootCause ||
+      actionPlan ||
+      hasHistory
+    );
+
+    return {
+      rootCause,
+      actionPlan,
+      status,
+      isAnalysed,
+      hasHistory,
+      username,
     };
+  };
 
-    addSet(piPlanningCustomIssuesQ3, "Confirmed Regression");
-    addSet(piPlanningItRegressionIssuesQ3, "IT ISD Regression");
-    addSet(piPlanningMtfRegressionIssuesQ3, "MTF ISD Regression");
-    addSet(piPlanningHwIssuesQ3, "HW Issues");
-    addSet(piPlanningRdIssuesQ3, "R&D Issues");
-    addSet(piPlanningAndiSdkIssuesQ3, "AndiSDK Issues");
+  // ============================================================
+  // FILTERED TICKETS
+  // ============================================================
 
-    const seen = new Set<string>();
-    return list.filter((item) => {
-      if (seen.has(item.issue.id)) return false;
-      seen.add(item.issue.id);
-      return true;
-    });
+  const filteredTickets = useMemo(() => {
+    return consolidatedTickets.filter(
+      ({ issue, regressionType }) => {
+        const {
+          rootCause,
+          actionPlan,
+          status,
+          isAnalysed,
+        } = getTicketAnalysisData(issue.id);
+
+        const lowerSearch =
+          searchTerm.toLowerCase();
+
+        const summary =
+          issue.fields?.summary?.toLowerCase() || "";
+
+        // ------------------------------------------------------
+        // SEARCH
+        // ------------------------------------------------------
+
+        const matchesSearch =
+          !searchTerm.trim() ||
+          issue.key
+            .toLowerCase()
+            .includes(lowerSearch) ||
+          summary.includes(lowerSearch) ||
+          rootCause
+            .toLowerCase()
+            .includes(lowerSearch) ||
+          actionPlan
+            .toLowerCase()
+            .includes(lowerSearch);
+
+        // ------------------------------------------------------
+        // REGRESSION TYPE
+        // ------------------------------------------------------
+
+        const matchesType =
+          selectedType === "All" ||
+          regressionType === selectedType;
+
+        // ------------------------------------------------------
+        // ANALYSIS STATUS
+        // ------------------------------------------------------
+
+        let matchesStatus = true;
+
+        if (selectedStatus !== "All") {
+          if (selectedStatus === "analysed") {
+            matchesStatus = isAnalysed;
+          } else if (
+            selectedStatus === "not_analysed"
+          ) {
+            matchesStatus = !isAnalysed;
+          } else {
+            matchesStatus =
+              status === selectedStatus;
+          }
+        }
+
+        return (
+          matchesSearch &&
+          matchesType &&
+          matchesStatus
+        );
+      }
+    );
   }, [
-    piPlanningCustomIssuesQ3,
-    piPlanningItRegressionIssuesQ3,
-    piPlanningMtfRegressionIssuesQ3,
-    piPlanningHwIssuesQ3,
-    piPlanningRdIssuesQ3,
-    piPlanningAndiSdkIssuesQ3,
+    consolidatedTickets,
+    searchTerm,
+    selectedType,
+    selectedStatus,
+    issueFeedback,
   ]);
 
-  const activeConsolidated = activeQuarter === "Q2" ? consolidatedTickets : consolidatedTicketsQ3;
+  // ============================================================
+  // KPI STATISTICS
+  // ============================================================
 
-  // Try to find if ticket is already analyzed and what root cause/action plans it has
-  const getTicketAnalysisData = (issueId: string) => {
-    const feedback = issueFeedback[issueId] || {};
-    
-    // Check if there is active inputs or history log
-    const hasHistory = feedback.history && feedback.history.length > 0;
-    
-    const rootCause = feedback.rootCause?.trim() 
-      ? feedback.rootCause 
-      : (hasHistory ? feedback.history[0].rootCause : "");
-      
-    const actionPlan = feedback.actionPlan?.trim() 
-      ? feedback.actionPlan 
-      : (hasHistory ? feedback.history[0].actionPlan : "");
-      
-    const status = feedback.actionStatus 
-      ? feedback.actionStatus 
-      : (hasHistory ? feedback.history[0].actionStatus : "not_yet");
-
-    const username = feedback.rootCauseLastSavedBy || (hasHistory ? feedback.history[0].username : "");
-
-    const isAnalysed = !!(rootCause || actionPlan || hasHistory);
-
-    return { rootCause, actionPlan, status, isAnalysed, hasHistory, username };
-  };
-
-  const handleExportExcel = () => {
-    // 1. Prepare data
-    const data = filteredTickets.map(({ issue, regressionType, project }) => {
-      const { rootCause, actionPlan, status, username } = getTicketAnalysisData(issue.id);
-      
-      let analysisStatus = "Not started";
-      if (status === "implemented") analysisStatus = "Implemented & Fixed";
-      else if (status === "ongoing") analysisStatus = "Ongoing";
-
-      return {
-        "Key": issue.key,
-        "Project": project,
-        "Regression Category": regressionType,
-        "Ticket Summary": issue.fields.summary || "",
-        "Jira Status": issue.fields.status?.name || "",
-        "Assignee": issue.fields.assignee?.displayName || "Unassigned",
-        "Priority": issue.fields.priority?.name || "",
-        "Created Date": issue.fields.created ? new Date(issue.fields.created).toLocaleDateString() : "",
-        "Updated Date": issue.fields.updated ? new Date(issue.fields.updated).toLocaleDateString() : "",
-        "Root Cause Details": rootCause || "",
-        "Action Plan & Prevention Details": actionPlan || "",
-        "Diagnostic Status": analysisStatus,
-        "Analyzed By": username || ""
-      };
-    });
-
-    // 2. Create worksheet
-    const worksheet = XLSX.utils.json_to_sheet(data);
-
-    // 3. Set column widths
-    const colWidths = [
-      { wch: 12 }, // Key
-      { wch: 10 }, // Project
-      { wch: 22 }, // Regression Category
-      { wch: 40 }, // Ticket Summary
-      { wch: 15 }, // Jira Status
-      { wch: 20 }, // Assignee
-      { wch: 12 }, // Priority
-      { wch: 15 }, // Created Date
-      { wch: 15 }, // Updated Date
-      { wch: 45 }, // Root Cause Details
-      { wch: 45 }, // Action Plan & Prevention Details
-      { wch: 20 }, // Diagnostic Status
-      { wch: 15 }  // Analyzed By
-    ];
-    worksheet["!cols"] = colWidths;
-
-    // 4. Create workbook
-    const workbook = XLSX.utils.book_new();
-    XLSX.utils.book_append_sheet(workbook, worksheet, "Regression Analysis");
-
-    // 5. Write and download file
-    XLSX.writeFile(workbook, `Regression_Analysis_${activeQuarter}_${new Date().toISOString().split('T')[0]}.xlsx`);
-  };
-
-  // 2. Apply Filters
-  const filteredTickets = useMemo(() => {
-    return activeConsolidated.filter((item) => {
-      const { issue, regressionType, project } = item;
-      const { rootCause, actionPlan, status, isAnalysed } = getTicketAnalysisData(issue.id);
-
-      // Search match
-      const lowerSearch = searchTerm.toLowerCase();
-      const matchesSearch = !searchTerm.trim() || 
-        issue.key.toLowerCase().includes(lowerSearch) ||
-        issue.fields.summary.toLowerCase().includes(lowerSearch) ||
-        rootCause.toLowerCase().includes(lowerSearch) ||
-        actionPlan.toLowerCase().includes(lowerSearch);
-
-      // Project match
-      const matchesProject = selectedProject === "All" || project === selectedProject;
-
-      // Type match
-      const matchesType = selectedType === "All" || regressionType === selectedType;
-
-      // Status match
-      let matchesStatus = true;
-      if (selectedStatus !== "All") {
-        if (selectedStatus === "analysed") {
-          matchesStatus = isAnalysed;
-        } else if (selectedStatus === "not_analysed") {
-          matchesStatus = !isAnalysed;
-        } else {
-          matchesStatus = status === selectedStatus;
-        }
-      }
-
-      return matchesSearch && matchesProject && matchesType && matchesStatus;
-    });
-  }, [activeConsolidated, searchTerm, selectedProject, selectedType, selectedStatus, issueFeedback]);
-
-  // 3. Compute KPI aggregations
   const stats = useMemo(() => {
-    let totalCount = activeConsolidated.length;
+    const totalCount =
+      consolidatedTickets.length;
+
     let analysedCount = 0;
     let implementedCount = 0;
     let ongoingCount = 0;
-    let tefCount = 0;
-    let hopeCount = 0;
-    let cipCount = 0;
 
-    activeConsolidated.forEach((item) => {
-      const { isAnalysed, status } = getTicketAnalysisData(item.issue.id);
-      if (isAnalysed) analysedCount++;
-      if (status === "implemented") implementedCount++;
-      if (status === "ongoing") ongoingCount++;
+    consolidatedTickets.forEach((item) => {
+      const {
+        isAnalysed,
+        status,
+      } = getTicketAnalysisData(item.issue.id);
 
-      if (item.project === "TEF") tefCount++;
-      else if (item.project === "HOPE") hopeCount++;
-      else if (item.project === "CIP") cipCount++;
+      if (isAnalysed) {
+        analysedCount++;
+      }
+
+      if (status === "implemented") {
+        implementedCount++;
+      }
+
+      if (status === "ongoing") {
+        ongoingCount++;
+      }
     });
 
-    const percentAnalysed = totalCount > 0 ? Math.round((analysedCount / totalCount) * 100) : 0;
-    const percentImplemented = totalCount > 0 ? Math.round((implementedCount / totalCount) * 100) : 0;
+    const percentAnalysed =
+      totalCount > 0
+        ? Math.round(
+            (analysedCount / totalCount) * 100
+          )
+        : 0;
+
+    const percentImplemented =
+      totalCount > 0
+        ? Math.round(
+            (implementedCount / totalCount) * 100
+          )
+        : 0;
 
     return {
       totalCount,
@@ -318,14 +360,23 @@ export const PiPlanningAnalysis: React.FC<PiPlanningAnalysisProps> = ({
       ongoingCount,
       percentAnalysed,
       percentImplemented,
-      tefCount,
-      hopeCount,
-      cipCount,
     };
-  }, [activeConsolidated, issueFeedback]);
+  }, [
+    consolidatedTickets,
+    issueFeedback,
+  ]);
 
-  // Visual status label helpers
-  const getStatusBadge = (status: "not_yet" | "ongoing" | "implemented" | string) => {
+  // ============================================================
+  // STATUS BADGE
+  // ============================================================
+
+  const getStatusBadge = (
+    status:
+      | "not_yet"
+      | "ongoing"
+      | "implemented"
+      | string
+  ) => {
     switch (status) {
       case "implemented":
         return (
@@ -334,6 +385,7 @@ export const PiPlanningAnalysis: React.FC<PiPlanningAnalysisProps> = ({
             Implemented
           </span>
         );
+
       case "ongoing":
         return (
           <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] font-black uppercase tracking-wider bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-400 border border-amber-200 dark:border-amber-900/30">
@@ -341,6 +393,7 @@ export const PiPlanningAnalysis: React.FC<PiPlanningAnalysisProps> = ({
             Ongoing
           </span>
         );
+
       case "not_yet":
       default:
         return (
@@ -352,46 +405,87 @@ export const PiPlanningAnalysis: React.FC<PiPlanningAnalysisProps> = ({
     }
   };
 
-  // Regression type visual styles
-  const getRegressionTypeBadge = (type: string) => {
+  // ============================================================
+  // REGRESSION BADGE
+  // ============================================================
+
+  const getRegressionTypeBadge = (
+    type: string
+  ) => {
     switch (type) {
       case "Confirmed Regression":
         return "bg-rose-50 border-rose-200 text-rose-700 dark:bg-rose-950/20 dark:border-rose-900/30 dark:text-rose-400";
-      case "IT ISD Regression":
+
+      case "Potential Regression":
         return "bg-amber-50 border-amber-200 text-amber-700 dark:bg-amber-950/20 dark:border-amber-900/30 dark:text-amber-400";
-      case "MTF ISD Regression":
-        return "bg-orange-50 border-orange-200 text-orange-700 dark:bg-orange-950/20 dark:border-orange-900/30 dark:text-orange-400";
+
       case "No Regression":
         return "bg-emerald-50 border-emerald-200 text-emerald-700 dark:bg-emerald-950/20 dark:border-emerald-900/30 dark:text-emerald-400";
-      default:
+
+      case "IT ISD Regression":
+        return "bg-amber-50 border-amber-200 text-amber-700 dark:bg-amber-950/20 dark:border-amber-900/30 dark:text-amber-400";
+
+      case "MTF ISD Regression":
+        return "bg-orange-50 border-orange-200 text-orange-700 dark:bg-orange-950/20 dark:border-orange-900/30 dark:text-orange-400";
+
+      case "HW Issues":
+        return "bg-purple-50 border-purple-200 text-purple-700 dark:bg-purple-950/20 dark:border-purple-900/30 dark:text-purple-400";
+
+      case "R&D Issues":
+        return "bg-cyan-50 border-cyan-200 text-cyan-700 dark:bg-cyan-950/20 dark:border-cyan-900/30 dark:text-cyan-400";
+
+      case "AndiSDK Issues":
         return "bg-blue-50 border-blue-200 text-blue-700 dark:bg-blue-950/20 dark:border-blue-900/30 dark:text-blue-400";
+
+      default:
+        return "bg-slate-50 border-slate-200 text-slate-700 dark:bg-slate-950/20 dark:border-slate-900/30 dark:text-slate-400";
     }
   };
 
-  // Display raw summary/content with support for clickable links parsing
-  const renderTextContent = (text: string) => {
+  // ============================================================
+  // RENDER TEXT CONTENT
+  // ============================================================
+
+  const renderTextContent = (
+    text: string
+  ) => {
     if (!text) {
       return (
         <span className="text-slate-400 dark:text-slate-600 italic text-[11px] font-medium">
-          Not typed yet. Click Analyze/Edit in rows to save logs.
+          Not typed yet. Click Analyze/Edit in rows
+          to save logs.
         </span>
       );
     }
-    
-    // Pattern: matches keys like ABC-123
-    const parts = text.split(/\b([A-Z][A-Z0-9]+-[0-9]+)\b/g);
+
+    const parts = text.split(
+      /\b([A-Z][A-Z0-9]+-[0-9]+)\b/g
+    );
+
     if (parts.length === 1) {
-      return <span className="line-clamp-3 text-slate-700 dark:text-slate-350 leading-relaxed font-sans font-medium">{text}</span>;
+      return (
+        <span className="line-clamp-3 text-slate-700 dark:text-slate-350 leading-relaxed font-sans font-medium">
+          {text}
+        </span>
+      );
     }
-    
-    const cleanBaseUrl = jiraBaseUrl ? jiraBaseUrl.replace(/\/$/, "") : "";
+
+    const cleanBaseUrl = jiraBaseUrl
+      ? jiraBaseUrl.replace(/\/$/, "")
+      : "";
 
     return (
       <span className="line-clamp-3 text-slate-700 dark:text-slate-350 leading-relaxed font-sans font-medium">
         {parts.map((part, index) => {
-          const isJiraKey = part.match(/^[A-Z][A-Z0-9]+-[0-9]+$/);
+          const isJiraKey = part.match(
+            /^[A-Z][A-Z0-9]+-[0-9]+$/
+          );
+
           if (isJiraKey) {
-            const directLink = cleanBaseUrl ? `${cleanBaseUrl}/browse/${part}` : "#";
+            const directLink = cleanBaseUrl
+              ? `${cleanBaseUrl}/browse/${part}`
+              : "#";
+
             return (
               <a
                 key={index}
@@ -405,518 +499,846 @@ export const PiPlanningAnalysis: React.FC<PiPlanningAnalysisProps> = ({
               </a>
             );
           }
+
           return part;
         })}
       </span>
     );
   };
 
-  const projectBreakdown = useMemo(() => {
-    const map = new Map<string, { tef: number; hope: number; cip: number }>();
-    activeConsolidated.forEach(({ regressionType, project }) => {
-      const row = map.get(regressionType) || { tef: 0, hope: 0, cip: 0 };
-      if (project === "TEF") row.tef++;
-      else if (project === "HOPE") row.hope++;
-      else if (project === "CIP") row.cip++;
-      map.set(regressionType, row);
-    });
-    return Array.from(map.entries()).sort((a, b) => {
-      const totalA = a[1].tef + a[1].hope + a[1].cip;
-      const totalB = b[1].tef + b[1].hope + b[1].cip;
-      return totalB - totalA;
-    });
-  }, [activeConsolidated]);
+  // ============================================================
+  // REGRESSION BREAKDOWN
+  // ============================================================
+
+  const regressionBreakdown = useMemo(() => {
+    const map = new Map<string, number>();
+
+    consolidatedTickets.forEach(
+      ({ regressionType }) => {
+        map.set(
+          regressionType,
+          (map.get(regressionType) || 0) + 1
+        );
+      }
+    );
+
+    return Array.from(map.entries()).sort(
+      (a, b) => b[1] - a[1]
+    );
+  }, [consolidatedTickets]);
+
+  // ============================================================
+  // EXPORT EXCEL
+  // ============================================================
+
+  const handleExportExcel = () => {
+    const data = filteredTickets.map(
+      ({ issue, regressionType }) => {
+        const {
+          rootCause,
+          actionPlan,
+          status,
+          username,
+        } = getTicketAnalysisData(issue.id);
+
+        let analysisStatus = "Not started";
+
+        if (status === "implemented") {
+          analysisStatus = "Implemented & Fixed";
+        } else if (status === "ongoing") {
+          analysisStatus = "Ongoing";
+        }
+
+        return {
+          Key: issue.key,
+          Project: "PT",
+          "Regression Category":
+            regressionType,
+          "Ticket Summary":
+            issue.fields.summary || "",
+          "Jira Status":
+            issue.fields.status?.name || "",
+          Assignee:
+            issue.fields.assignee?.displayName ||
+            "Unassigned",
+          Priority:
+            issue.fields.priority?.name || "",
+          "Created Date":
+            issue.fields.created
+              ? new Date(
+                  issue.fields.created
+                ).toLocaleDateString()
+              : "",
+          "Updated Date":
+            issue.fields.updated
+              ? new Date(
+                  issue.fields.updated
+                ).toLocaleDateString()
+              : "",
+          "Root Cause Details":
+            rootCause || "",
+          "Action Plan & Prevention Details":
+            actionPlan || "",
+          "Diagnostic Status":
+            analysisStatus,
+          "Analyzed By":
+            username || "",
+        };
+      }
+    );
+
+    const worksheet =
+      XLSX.utils.json_to_sheet(data);
+
+    worksheet["!cols"] = [
+      { wch: 12 },
+      { wch: 10 },
+      { wch: 22 },
+      { wch: 40 },
+      { wch: 15 },
+      { wch: 20 },
+      { wch: 12 },
+      { wch: 15 },
+      { wch: 15 },
+      { wch: 45 },
+      { wch: 45 },
+      { wch: 20 },
+      { wch: 15 },
+    ];
+
+    const workbook =
+      XLSX.utils.book_new();
+
+    XLSX.utils.book_append_sheet(
+      workbook,
+      worksheet,
+      "PT Regression Analysis"
+    );
+
+    XLSX.writeFile(
+      workbook,
+      `PT_Regression_Analysis_${new Date()
+        .toISOString()
+        .split("T")[0]}.xlsx`
+    );
+  };
+
+  // ============================================================
+  // RENDER
+  // ============================================================
 
   return (
     <div className="space-y-6">
-      {/* Quarter subtabs selector */}
-      <div className="flex border-b border-slate-150 dark:border-slate-800/80 gap-2 overflow-x-auto scrollbar-none mb-6">
-        <button
-          onClick={() => setActiveQuarter("Q2")}
-          className={`px-6 py-4 text-xs font-black uppercase tracking-wider relative transition-all duration-300 rounded-t-xl outline-none focus:outline-none whitespace-nowrap border-b-2 cursor-pointer ${
-            activeQuarter === "Q2"
-              ? "text-blue-600 dark:text-blue-400 border-blue-600 dark:border-blue-400 font-extrabold"
-              : "text-slate-405 dark:text-slate-500 hover:text-slate-700 dark:hover:text-slate-200 border-transparent"
-          }`}
-        >
-          Q2 Regression metrics
-        </button>
-        <button
-          onClick={() => setActiveQuarter("Q3")}
-          className={`px-6 py-4 text-xs font-black uppercase tracking-wider relative transition-all duration-300 rounded-t-xl outline-none focus:outline-none whitespace-nowrap border-b-2 cursor-pointer ${
-            activeQuarter === "Q3"
-              ? "text-blue-600 dark:text-blue-400 border-blue-600 dark:border-blue-400 font-extrabold"
-              : "text-slate-405 dark:text-slate-500 hover:text-slate-700 dark:hover:text-slate-200 border-transparent"
-          }`}
-        >
-          Q3 Regression metrics
-        </button>
-        <button
-          onClick={() => setActiveQuarter("Q4")}
-          className={`px-6 py-4 text-xs font-black uppercase tracking-wider relative transition-all duration-300 rounded-t-xl outline-none focus:outline-none whitespace-nowrap border-b-2 cursor-pointer ${
-            activeQuarter === "Q4"
-              ? "text-blue-600 dark:text-blue-400 border-blue-600 dark:border-blue-400 font-extrabold"
-              : "text-slate-405 dark:text-slate-500 hover:text-slate-700 dark:hover:text-slate-200 border-transparent"
-          }`}
-        >
-          Q4 Regression metrics
-        </button>
-      </div>
 
-      {activeQuarter === "Q4" ? (
-        <div className="flex flex-col items-center justify-center py-28 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl shadow-sm text-center animate-in fade-in duration-300">
-          <div className="w-16 h-16 bg-blue-50/50 dark:bg-slate-800 text-blue-500 dark:text-blue-400 rounded-2xl flex items-center justify-center mb-4 border border-blue-100/30 dark:border-slate-700">
-            <ClipboardList size={28} />
-          </div>
-          <h4 className="text-base font-bold text-slate-850 dark:text-slate-200 mb-1 animate-pulse">
-            Q4 Regression metrics
-          </h4>
-          <p className="text-xs text-slate-400 dark:text-slate-500 max-w-xs mx-auto text-center font-medium">
-            Keep Q4 metrics empty for the moment.
+      {/* ========================================================
+          HEADER
+      ======================================================== */}
+
+      <div className="flex items-center gap-3">
+        <div className="p-2 bg-blue-50 dark:bg-blue-950 text-blue-600 dark:text-blue-400 rounded-xl">
+          <ClipboardList size={20} />
+        </div>
+
+        <div>
+          <h2 className="text-lg font-black text-slate-800 dark:text-slate-100">
+            PT Regression Metrics
+          </h2>
+
+          <p className="text-xs text-slate-400 dark:text-slate-500">
+            Regression analysis and diagnostic tracking
           </p>
         </div>
-      ) : (
-        <>
-          {/* 1. TOP KPI DASHBOARD */}
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
-            {/* Total Regressions Card */}
-            <div className="bg-white dark:bg-slate-900 p-6 rounded-3xl border border-slate-200 dark:border-slate-800 shadow-sm flex flex-col justify-between relative overflow-hidden">
-              <div className="relative z-10 space-y-2">
-                <span className="text-[10px] uppercase tracking-widest font-black text-slate-400">
-                  Total {activeQuarter} Regression Tickets
-                </span>
-                <div className="flex items-baseline gap-1.5">
-                  <h3 className="text-4xl font-black text-slate-805 dark:text-slate-100 tracking-tight">
-                    {isLoading ? <RefreshCw className="animate-spin text-indigo-500 inline h-8 w-8" /> : stats.totalCount}
-                  </h3>
-                  <span className="text-xs text-slate-400 font-bold">in scope</span>
-                </div>
-              </div>
-              <div className="mt-4 pt-4 border-t border-slate-100 dark:border-slate-800/80 flex items-center justify-between text-xs text-slate-500 dark:text-slate-400 font-medium">
-                <span>By Project</span>
-                <span className="font-bold flex gap-2">
-                  <span className="text-blue-500">TEF: {stats.tefCount}</span>
-                  <span className="text-purple-500">HOPE: {stats.hopeCount}</span>
-                  <span className="text-amber-500">CIP: {stats.cipCount}</span>
-                </span>
-              </div>
+      </div>
+
+      {/* ========================================================
+          KPI DASHBOARD
+      ======================================================== */}
+
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+
+        {/* TOTAL */}
+
+        <div className="bg-white dark:bg-slate-900 p-6 rounded-3xl border border-slate-200 dark:border-slate-800 shadow-sm flex flex-col justify-between">
+
+          <div className="space-y-2">
+
+            <span className="text-[10px] uppercase tracking-widest font-black text-slate-400 dark:text-slate-300">
+              Total Regression Tickets
+            </span>
+
+            <div className="flex items-baseline gap-1.5">
+
+              <h3 className="text-4xl font-black text-slate-800 dark:text-slate-100 tracking-tight">
+
+                {isLoading ? (
+                  <RefreshCw className="animate-spin text-indigo-500 inline h-8 w-8" />
+                ) : (
+                  stats.totalCount
+                )}
+
+              </h3>
+
+              <span className="text-xs text-slate-400 font-bold dark:text-slate-300">
+                in PT
+              </span>
+
             </div>
 
-            {/* % Analysed Card */}
-            <div className="bg-white dark:bg-slate-900 p-6 rounded-3xl border border-slate-200 dark:border-slate-800 shadow-sm flex flex-col justify-between relative overflow-hidden">
-              <div className="relative z-10 space-y-2">
-                <span className="text-[10px] uppercase tracking-widest font-black text-slate-400">
-                  Analysis coverage
-                </span>
-                <div className="flex items-baseline gap-1.5">
-                  <h3 className="text-4xl font-black text-indigo-600 dark:text-indigo-400 tracking-tight">
-                    {stats.percentAnalysed}%
-                  </h3>
-                  <span className="text-xs text-indigo-400 font-bold">
-                    {stats.analysedCount} of {stats.totalCount}
-                  </span>
-                </div>
-                {/* Visual Micro Progress Bar */}
-                <div className="w-full bg-slate-100 dark:bg-slate-800 h-2 rounded-full overflow-hidden">
-                  <div 
-                    className="bg-indigo-600 h-full rounded-full transition-all duration-500" 
-                    style={{ width: `${stats.percentAnalysed}%` }}
-                  />
-                </div>
-              </div>
-              <div className="mt-4 pt-4 border-t border-slate-100 dark:border-slate-800/80 text-[11px] text-slate-550 flex items-center justify-between font-bold uppercase tracking-wider dark:text-slate-400">
-                <span>Diagnosed and Root Cause recorded</span>
-              </div>
-            </div>
-
-            {/* % Implemented & Fixed Card */}
-            <div className="bg-white dark:bg-slate-900 p-6 rounded-3xl border border-slate-200 dark:border-slate-800 shadow-sm flex flex-col justify-between relative overflow-hidden">
-              <div className="relative z-10 space-y-2">
-                <span className="text-[10px] uppercase tracking-widest font-black text-slate-400">
-                  Implementation Rate
-                </span>
-                <div className="flex items-baseline gap-1.5">
-                  <h3 className="text-4xl font-black text-emerald-600 dark:text-emerald-400 tracking-tight">
-                    {stats.percentImplemented}%
-                  </h3>
-                  <span className="text-xs text-emerald-500 font-bold">
-                    {stats.implementedCount} implemented
-                  </span>
-                </div>
-                {/* Visual Micro Progress Bar */}
-                <div className="w-full bg-slate-100 dark:bg-slate-800 h-2 rounded-full overflow-hidden">
-                  <div 
-                    className="bg-emerald-500 h-full rounded-full transition-all duration-500" 
-                    style={{ width: `${stats.percentImplemented}%` }}
-                  />
-                </div>
-              </div>
-              <div className="mt-4 pt-4 border-t border-slate-100 dark:border-slate-800/80 text-[11px] text-slate-555 flex items-center justify-between font-bold uppercase tracking-wider dark:text-slate-450">
-                <span>Fixes deployed with action plan verification</span>
-              </div>
-            </div>
-
-            {/* Ongoing Actions counter Card */}
-            <div className="bg-white dark:bg-slate-900 p-6 rounded-3xl border border-slate-200 dark:border-slate-800 shadow-sm flex flex-col justify-between relative overflow-hidden">
-              <div className="relative z-10 space-y-2">
-                <span className="text-[10px] uppercase tracking-widest font-black text-slate-400">
-                  Ongoing mitigation
-                </span>
-                <div className="flex items-baseline gap-1.5">
-                  <h3 className="text-4xl font-black text-amber-600 dark:text-amber-400 tracking-tight">
-                    {stats.ongoingCount}
-                  </h3>
-                  <span className="text-xs text-amber-500 font-bold font-sans">
-                    active projects
-                  </span>
-                </div>
-                {/* Horizontal project distribution bar */}
-                <div className="w-full flex h-2 rounded-full overflow-hidden">
-                  <div className="bg-blue-500" style={{ width: `${stats.totalCount > 0 ? (stats.tefCount / stats.totalCount) * 100 : 33}%` }} title={`TEF: ${stats.tefCount}`} />
-                  <div className="bg-purple-500" style={{ width: `${stats.totalCount > 0 ? (stats.hopeCount / stats.totalCount) * 100 : 33}%` }} title={`HOPE: ${stats.hopeCount}`} />
-                  <div className="bg-amber-500" style={{ width: `${stats.totalCount > 0 ? (stats.cipCount / stats.totalCount) * 100 : 34}%` }} title={`CIP: ${stats.cipCount}`} />
-                </div>
-              </div>
-              <div className="mt-4 pt-4 border-t border-slate-100 dark:border-slate-800/80 text-[10px] text-slate-400 flex items-center justify-between font-bold uppercase tracking-widest">
-                <span className="flex items-center gap-1"><span className="w-1.5 h-1.5 rounded-full bg-blue-500" /> TEF</span>
-                <span className="flex items-center gap-1"><span className="w-1.5 h-1.5 rounded-full bg-purple-500" /> HOPE</span>
-                <span className="flex items-center gap-1"><span className="w-1.5 h-1.5 rounded-full bg-amber-500" /> CIP</span>
-              </div>
-            </div>
           </div>
 
-          {/* 1.5 METRICS BREAKDOWN BY PROJECT */}
-          <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-5 shadow-sm">
-            <div className="flex items-center gap-2 mb-4">
-              <div className="p-1.5 bg-blue-50 dark:bg-blue-950 text-blue-600 dark:text-blue-400 rounded-lg">
-                <BarChart3 size={16} />
-              </div>
-              <h4 className="text-xs font-black uppercase text-slate-700 dark:text-slate-350 tracking-widest">
-                {activeQuarter} Metrics by Project
-              </h4>
+          <div className="mt-4 pt-4 border-t border-slate-100 dark:border-slate-800/80 text-xs text-slate-500 dark:text-slate-400 font-medium">
+            Project <span className="font-bold text-blue-500">PT</span>
+          </div>
+
+        </div>
+
+        {/* ANALYSIS COVERAGE */}
+
+        <div className="bg-white dark:bg-slate-900 p-6 rounded-3xl border border-slate-200 dark:border-slate-800 shadow-sm flex flex-col justify-between">
+
+          <div className="space-y-2">
+
+            <span className="text-[10px] uppercase tracking-widest font-black text-slate-400 dark:text-slate-300">
+              Analysis Coverage
+            </span>
+
+            <div className="flex items-baseline gap-1.5">
+
+              <h3 className="text-4xl font-black text-indigo-600 dark:text-indigo-400 tracking-tight">
+                {stats.percentAnalysed}%
+              </h3>
+
+              <span className="text-xs text-indigo-400 font-bold">
+                {stats.analysedCount} of{" "}
+                {stats.totalCount}
+              </span>
+
             </div>
-            <div className="overflow-x-auto">
-              <table className="w-full min-w-[500px]">
-                <thead>
-                  <tr className="border-b border-slate-100 dark:border-slate-800">
-                    <th className="text-left text-[10px] font-black uppercase tracking-widest text-slate-500 dark:text-slate-450 pb-3 pr-4">
-                      Regression Category
-                    </th>
-                    <th className="text-right text-[10px] font-black uppercase tracking-widest text-blue-600 dark:text-blue-400 pb-3 px-4">
-                      TEF
-                    </th>
-                    <th className="text-right text-[10px] font-black uppercase tracking-widest text-purple-600 dark:text-purple-400 pb-3 px-4">
-                      HOPE
-                    </th>
-                    <th className="text-right text-[10px] font-black uppercase tracking-widest text-amber-600 dark:text-amber-400 pb-3 px-4">
-                      CIP
-                    </th>
-                    <th className="text-right text-[10px] font-black uppercase tracking-widest text-slate-700 dark:text-slate-300 pb-3 pl-4">
-                      Total
-                    </th>
+
+            <div className="w-full bg-slate-100 dark:bg-slate-800 h-2 rounded-full overflow-hidden">
+
+              <div
+                className="bg-indigo-600 h-full rounded-full transition-all duration-500"
+                style={{
+                  width: `${stats.percentAnalysed}%`,
+                }}
+              />
+
+            </div>
+
+          </div>
+
+          <div className="mt-4 pt-4 border-t border-slate-100 dark:border-slate-800/80 text-[11px] text-slate-500 dark:text-slate-400 font-bold uppercase tracking-wider">
+            Diagnosed and Root Cause recorded
+          </div>
+
+        </div>
+
+        {/* IMPLEMENTATION RATE */}
+
+        <div className="bg-white dark:bg-slate-900 p-6 rounded-3xl border border-slate-200 dark:border-slate-800 shadow-sm flex flex-col justify-between">
+
+          <div className="space-y-2">
+
+            <span className="text-[10px] uppercase tracking-widest font-black text-slate-400 dark:text-slate-300">
+              Implementation Rate
+            </span>
+
+            <div className="flex items-baseline gap-1.5">
+
+              <h3 className="text-4xl font-black text-emerald-600 dark:text-emerald-400 tracking-tight">
+                {stats.percentImplemented}%
+              </h3>
+
+              <span className="text-xs text-emerald-500 font-bold">
+                {stats.implementedCount} implemented
+              </span>
+
+            </div>
+
+            <div className="w-full bg-slate-100 dark:bg-slate-800 h-2 rounded-full overflow-hidden">
+
+              <div
+                className="bg-emerald-500 h-full rounded-full transition-all duration-500"
+                style={{
+                  width: `${stats.percentImplemented}%`,
+                }}
+              />
+
+            </div>
+
+          </div>
+
+          <div className="mt-4 pt-4 border-t border-slate-100 dark:border-slate-800/80 text-[11px] text-slate-500 dark:text-slate-400 font-bold uppercase tracking-wider">
+            Fixes deployed with action plan verification
+          </div>
+
+        </div>
+
+        {/* ONGOING */}
+
+        <div className="bg-white dark:bg-slate-900 p-6 rounded-3xl border border-slate-200 dark:border-slate-800 shadow-sm flex flex-col justify-between">
+
+          <div className="space-y-2">
+
+            <span className="text-[10px] uppercase tracking-widest font-black text-slate-400 dark:text-slate-300">
+              Ongoing Mitigation
+            </span>
+
+            <div className="flex items-baseline gap-1.5">
+
+              <h3 className="text-4xl font-black text-amber-600 dark:text-amber-400 tracking-tight">
+                {stats.ongoingCount}
+              </h3>
+
+              <span className="text-xs text-amber-500 font-bold">
+                active tickets
+              </span>
+
+            </div>
+
+          </div>
+
+          <div className="mt-4 pt-4 border-t border-slate-100 dark:border-slate-800/80 text-[10px] text-slate-400 font-bold uppercase tracking-widest dark:text-slate-300">
+            PT active mitigation
+          </div>
+
+        </div>
+
+      </div>
+
+      {/* ========================================================
+          REGRESSION BREAKDOWN
+      ======================================================== */}
+
+      <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-5 shadow-sm">
+
+        <div className="flex items-center gap-2 mb-4">
+
+          <div className="p-1.5 bg-blue-50 dark:bg-blue-950 text-blue-600 dark:text-blue-400 rounded-lg">
+            <BarChart3 size={16} />
+          </div>
+
+          <h4 className="text-xs font-black uppercase text-slate-700 dark:text-slate-350 tracking-widest">
+            PT Regression Breakdown
+          </h4>
+
+        </div>
+
+        <div className="overflow-x-auto">
+
+          <table className="w-full min-w-[500px]">
+
+            <thead>
+
+              <tr className="border-b border-slate-100 dark:border-slate-800">
+
+                <th className="text-left text-[10px] font-black uppercase tracking-widest text-slate-500 dark:text-slate-450 pb-3 pr-4">
+                  Regression Category
+                </th>
+
+                <th className="text-right text-[10px] font-black uppercase tracking-widest text-blue-600 dark:text-blue-400 pb-3 px-4">
+                  PT
+                </th>
+
+                <th className="text-right text-[10px] font-black uppercase tracking-widest text-slate-700 dark:text-slate-300 pb-3 pl-4">
+                  Total
+                </th>
+
+              </tr>
+
+            </thead>
+
+            <tbody>
+
+              {regressionBreakdown.map(
+                ([category, count]) => (
+                  <tr
+                    key={category}
+                    className="border-b border-slate-50 dark:border-slate-800/50 last:border-0 hover:bg-slate-50/50 dark:hover:bg-slate-950/20 transition-colors"
+                  >
+
+                    <td className="py-3 pr-4">
+
+                      <span className="text-xs font-bold text-slate-700 dark:text-slate-300">
+                        {category}
+                      </span>
+
+                    </td>
+
+                    <td className="py-3 px-4 text-right">
+
+                      <span className="text-xs font-mono font-bold text-blue-600 dark:text-blue-400">
+                        {count}
+                      </span>
+
+                    </td>
+
+                    <td className="py-3 pl-4 text-right">
+
+                      <span className="text-xs font-mono font-bold text-slate-800 dark:text-slate-200">
+                        {count}
+                      </span>
+
+                    </td>
+
                   </tr>
-                </thead>
-                <tbody>
-                  {projectBreakdown.map(([category, counts]) => {
-                    const total = counts.tef + counts.hope + counts.cip;
-                    return (
-                      <tr key={category} className="border-b border-slate-50 dark:border-slate-800/50 last:border-0 hover:bg-slate-50/50 dark:hover:bg-slate-950/20 transition-colors">
-                        <td className="py-3 pr-4">
-                          <span className="text-xs font-bold text-slate-700 dark:text-slate-300">{category}</span>
-                        </td>
-                        <td className="py-3 px-4 text-right">
-                          <span className="text-xs font-mono font-bold text-blue-600 dark:text-blue-400">{counts.tef}</span>
-                        </td>
-                        <td className="py-3 px-4 text-right">
-                          <span className="text-xs font-mono font-bold text-purple-600 dark:text-purple-400">{counts.hope}</span>
-                        </td>
-                        <td className="py-3 px-4 text-right">
-                          <span className="text-xs font-mono font-bold text-amber-600 dark:text-amber-400">{counts.cip}</span>
-                        </td>
-                        <td className="py-3 pl-4 text-right">
-                          <span className="text-xs font-mono font-bold text-slate-800 dark:text-slate-200">{total}</span>
-                        </td>
-                      </tr>
+                )
+              )}
+
+            </tbody>
+
+          </table>
+
+        </div>
+
+      </div>
+
+      {/* ========================================================
+          FILTERS
+      ======================================================== */}
+
+      <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-5 shadow-sm space-y-4">
+
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+
+          <div className="flex items-center gap-2">
+
+            <div className="p-1.5 bg-indigo-50 dark:bg-indigo-950 text-indigo-600 dark:text-indigo-400 rounded-lg">
+              <Filter size={16} />
+            </div>
+
+            <h4 className="text-xs font-black uppercase text-slate-700 dark:text-slate-350 tracking-widest">
+              Diagnostic Workbench Filters (
+              {filteredTickets.length} matched)
+            </h4>
+
+          </div>
+
+          <div className="flex items-center gap-4">
+
+            <button
+              onClick={handleExportExcel}
+              disabled={
+                filteredTickets.length === 0
+              }
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-[10px] font-black uppercase tracking-wider text-emerald-700 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/40 hover:bg-emerald-100 dark:hover:bg-emerald-950/80 border border-emerald-200 dark:border-emerald-900/30 rounded-xl transition-all cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+            >
+              <Download size={12} />
+              Export to Excel
+            </button>
+
+            <button
+              onClick={() => {
+                setSearchTerm("");
+                setSelectedType("All");
+                setSelectedStatus("All");
+              }}
+              className="text-[10px] font-black uppercase text-indigo-600 hover:text-indigo-700 cursor-pointer"
+            >
+              Clear All Filters
+            </button>
+
+          </div>
+
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-7 gap-4">
+
+          {/* SEARCH */}
+
+          <div className="lg:col-span-3 relative flex items-center">
+
+            <Search
+              size={14}
+              className="absolute left-3 text-slate-400 dark:text-slate-300"
+            />
+
+            <input
+              type="text"
+              placeholder="Search by Key, Summary, Root Cause or Action Plan..."
+              value={searchTerm}
+              onChange={(e) =>
+                setSearchTerm(e.target.value)
+              }
+              className="pl-9 pr-4 py-2 w-full text-xs font-medium bg-slate-50 border border-slate-200 dark:bg-slate-950/20 dark:border-slate-800 text-slate-800 dark:text-slate-100 placeholder-slate-400 dark:placeholder-slate-600 rounded-xl outline-none focus:ring-1 focus:ring-indigo-300 dark:focus:ring-indigo-900 transition-all"
+            />
+
+          </div>
+
+          {/* REGRESSION TYPE */}
+
+          <div className="lg:col-span-2">
+
+            <label className="block text-[9px] font-black uppercase text-slate-400 tracking-wider mb-1 dark:text-slate-300">
+              Regression Category
+            </label>
+
+            <select
+              value={selectedType}
+              onChange={(e) =>
+                setSelectedType(e.target.value)
+              }
+              className="w-full text-xs font-semibold py-2 px-3 border border-slate-200 dark:bg-slate-900 dark:border-slate-800 text-slate-700 dark:text-slate-300 rounded-xl outline-none cursor-pointer focus:border-indigo-500 transition-all"
+            >
+
+              <option value="All">
+                All regression types
+              </option>
+
+              <option value="Confirmed Regression">
+                Confirmed Regression
+              </option>
+
+              <option value="Potential Regression">
+                Potential Regression
+              </option>
+
+              <option value="No Regression">
+                No Regression
+              </option>
+
+              <option value="IT ISD Regression">
+                IT ISD Regression
+              </option>
+
+              <option value="MTF ISD Regression">
+                MTF ISD Regression
+              </option>
+
+              <option value="HW Issues">
+                HW Issues
+              </option>
+
+              <option value="R&D Issues">
+                R&D Issues
+              </option>
+
+              <option value="AndiSDK Issues">
+                AndiSDK Issues
+              </option>
+
+            </select>
+
+          </div>
+
+          {/* STATUS */}
+
+          <div className="lg:col-span-2">
+
+            <label className="block text-[9px] font-black uppercase text-slate-400 tracking-wider mb-1 dark:text-slate-300">
+              Analysis Status
+            </label>
+
+            <select
+              value={selectedStatus}
+              onChange={(e) =>
+                setSelectedStatus(e.target.value)
+              }
+              className="w-full text-xs font-semibold py-2 px-3 border border-slate-200 dark:bg-slate-900 dark:border-slate-800 text-slate-700 dark:text-slate-300 rounded-xl outline-none cursor-pointer focus:border-indigo-500 transition-all"
+            >
+
+              <option value="All">
+                All statuses
+              </option>
+
+              <option value="analysed">
+                Any analysed
+              </option>
+
+              <option value="not_analysed">
+                Not analysed yet
+              </option>
+
+              <option value="not_yet">
+                Status: Not started
+              </option>
+
+              <option value="ongoing">
+                Status: Ongoing
+              </option>
+
+              <option value="implemented">
+                Status: Implemented &amp; Fixed
+              </option>
+
+            </select>
+
+          </div>
+
+        </div>
+
+      </div>
+
+      {/* ========================================================
+          TICKET DATA GRID
+      ======================================================== */}
+
+      <div className="bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-800 shadow-sm overflow-hidden min-h-[400px]">
+
+        {filteredTickets.length === 0 ? (
+
+          <div className="py-24 px-6 text-center space-y-3 flex flex-col items-center justify-center max-w-lg mx-auto">
+
+            <div className="p-4 bg-slate-50 dark:bg-slate-950/40 rounded-full text-slate-400 dark:text-slate-300">
+              <ClipboardList size={32} />
+            </div>
+
+            <h3 className="text-base font-black uppercase tracking-wider text-slate-700 dark:text-slate-300">
+              No Regression Tickets Found
+            </h3>
+
+            <p className="text-xs text-slate-400 dark:text-slate-500 font-medium leading-relaxed">
+              We couldn't match any PT regression
+              tickets with your current filters.
+            </p>
+
+            <button
+              onClick={() => {
+                setSearchTerm("");
+                setSelectedType("All");
+                setSelectedStatus("All");
+              }}
+              className="mt-2 text-xs font-black uppercase tracking-widest bg-slate-900 hover:bg-slate-800 dark:bg-slate-100 dark:hover:bg-slate-200 transition-all px-4 py-2.5 rounded-xl text-white dark:text-slate-900 shadow"
+            >
+              Reset Filters
+            </button>
+
+          </div>
+
+        ) : (
+
+          <div className="overflow-x-auto">
+
+            <table className="w-full table-fixed min-w-[1000px]">
+
+              <thead>
+
+                <tr className="bg-slate-50/50 dark:bg-slate-950/20 border-b border-slate-200 dark:border-slate-800">
+
+                  <th className="w-[12%] px-6 py-4 text-left text-[9.5px] font-black uppercase tracking-widest text-slate-500 dark:text-slate-300">
+                    Key &amp; Project
+                  </th>
+
+                  <th className="w-[15%] px-4 py-4 text-left text-[9.5px] font-black uppercase tracking-widest text-slate-500 dark:text-slate-300">
+                    Regression Category
+                  </th>
+
+                  <th className="w-[18%] px-4 py-4 text-left text-[9.5px] font-black uppercase tracking-widest text-slate-500 dark:text-slate-300">
+                    Ticket Summary
+                  </th>
+
+                  <th className="w-[22%] px-4 py-4 text-left text-[9.5px] font-black uppercase tracking-widest text-slate-500 dark:text-slate-300">
+                    Root Cause
+                  </th>
+
+                  <th className="w-[22%] px-4 py-4 text-left text-[9.5px] font-black uppercase tracking-widest text-slate-500 dark:text-slate-300">
+                    Action Plan &amp; Prevention
+                  </th>
+
+                  <th className="w-[11%] px-4 py-4 text-left text-[9.5px] font-black uppercase tracking-widest text-slate-500 dark:text-slate-300">
+                    Status
+                  </th>
+
+                </tr>
+
+              </thead>
+
+              <tbody className="divide-y divide-slate-200 dark:divide-slate-800/40">
+
+                {filteredTickets.map(
+                  ({
+                    issue,
+                    regressionType,
+                  }) => {
+
+                    const {
+                      rootCause,
+                      actionPlan,
+                      status,
+                      isAnalysed,
+                      username,
+                    } = getTicketAnalysisData(
+                      issue.id
                     );
-                  })}
-                </tbody>
-              </table>
-            </div>
-          </div>
 
-          {/* 2. ADVANCED INTERACTIVE CONTROLS / FILTERS BAR */}
-          <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-5 shadow-sm space-y-4">
-            <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-              <div className="flex items-center gap-2">
-                <div className="p-1.5 bg-indigo-50 dark:bg-indigo-950 text-indigo-600 dark:text-indigo-400 rounded-lg">
-                  <Filter size={16} />
-                </div>
-                <h4 className="text-xs font-black uppercase text-slate-700 dark:text-slate-350 tracking-widest">
-                  Diagnostic workbench filters ({filteredTickets.length} matched)
-                </h4>
-              </div>
-              
-              <div className="flex items-center gap-4">
-                <button
-                  onClick={handleExportExcel}
-                  disabled={filteredTickets.length === 0}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 text-[10px] font-black uppercase tracking-wider text-emerald-700 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/40 hover:bg-emerald-100 dark:hover:bg-emerald-950/80 border border-emerald-250 dark:border-emerald-900/30 rounded-xl transition-all font-sans cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
-                  title="Export currently filtered list to spreadsheet"
-                >
-                  <Download size={12} />
-                  Export to Excel
-                </button>
-                <button
-                  onClick={() => {
-                    setSearchTerm("");
-                    setSelectedProject("All");
-                    setSelectedType("All");
-                    setSelectedStatus("All");
-                  }}
-                  className="text-[10px] font-black uppercase text-indigo-600 hover:text-indigo-700 cursor-pointer"
-                >
-                  Clear All Filters
-                </button>
-              </div>
-            </div>
+                    const directLink = jiraBaseUrl
+                      ? `${jiraBaseUrl.replace(
+                          /\/$/,
+                          ""
+                        )}/browse/${issue.key}`
+                      : "#";
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-4">
-              {/* Text Search Box */}
-              <div className="lg:col-span-4 relative flex items-center">
-                <Search size={14} className="absolute left-3 text-slate-400" />
-                <input
-                  type="text"
-                  placeholder="Search by Key, Summary, Root Cause or Action Plan..."
-                  value={searchTerm}
-                  onChange={(e) => setSearchTerm(e.target.value)}
-                  className="pl-9 pr-4 py-2 w-full text-xs font-medium bg-slate-50 border border-slate-250 dark:bg-slate-950/20 dark:border-slate-805 text-slate-800 dark:text-slate-100 placeholder-slate-400 dark:placeholder-slate-600 rounded-xl outline-none focus:ring-1 focus:ring-indigo-300 dark:focus:ring-indigo-900 transition-all font-sans"
-                />
-              </div>
+                    return (
+                      <tr
+                        key={issue.id}
+                        className="group hover:bg-slate-50/30 dark:hover:bg-slate-950/10 transition-colors"
+                      >
 
-              {/* Project SELECT Dropdown */}
-              <div className="lg:col-span-2">
-                <label className="block text-[9px] font-black uppercase text-slate-400 tracking-wider mb-1">
-                  Project
-                </label>
-                <select
-                  value={selectedProject}
-                  onChange={(e) => setSelectedProject(e.target.value as any)}
-                  className="w-full text-xs font-semibold py-2 px-3 border border-slate-255 dark:bg-slate-900 dark:border-slate-800 text-slate-700 dark:text-slate-300 rounded-xl outline-none cursor-pointer focus:border-indigo-500 transition-all"
-                >
-                  <option value="All">All projects (TEF, HOPE, CIP)</option>
-                  <option value="TEF">TEF</option>
-                  <option value="HOPE">HOPE</option>
-                  <option value="CIP">CIP</option>
-                </select>
-              </div>
+                        {/* KEY & PROJECT */}
 
-              {/* Regression Type SELECT Dropdown */}
-              <div className="lg:col-span-3">
-                <label className="block text-[9px] font-black uppercase text-slate-400 tracking-wider mb-1">
-                  Regression category
-                </label>
-                <select
-                  value={selectedType}
-                  onChange={(e) => setSelectedType(e.target.value)}
-                  className="w-full text-xs font-semibold py-2 px-3 border border-slate-255 dark:bg-slate-900 dark:border-slate-800 text-slate-700 dark:text-slate-300 rounded-xl outline-none cursor-pointer focus:border-indigo-500 transition-all"
-                >
-                  <option value="All">All regression types</option>
-                  <option value="Confirmed Regression">Confirmed Regression</option>
-                  <option value="IT ISD Regression">IT ISD Regression</option>
-                  <option value="MTF ISD Regression">MTF ISD Regression</option>
-                  <option value="HW Issues">HW Issues</option>
-                  <option value="R&D Issues">R&D Issues</option>
-                  <option value="AndiSDK Issues">AndiSDK Issues</option>
-                </select>
-              </div>
+                        <td className="px-6 py-4 align-top space-y-1">
 
-              {/* Status SELECT Dropdown */}
-              <div className="lg:col-span-3">
-                <label className="block text-[9px] font-black uppercase text-slate-400 tracking-wider mb-1">
-                  Analysis status
-                </label>
-                <select
-                  value={selectedStatus}
-                  onChange={(e) => setSelectedStatus(e.target.value)}
-                  className="w-full text-xs font-semibold py-2 px-3 border border-slate-255 dark:bg-slate-900 dark:border-slate-800 text-slate-700 dark:text-slate-300 rounded-xl outline-none cursor-pointer focus:border-indigo-500 transition-all"
-                >
-                  <option value="All">All statuses</option>
-                  <option value="analysed">Any analysed</option>
-                  <option value="not_analysed">Not analysed yet</option>
-                  <option value="not_yet">status: Not started</option>
-                  <option value="ongoing">status: Ongoing</option>
-                  <option value="implemented">status: Implemented &amp; Fixed</option>
-                </select>
-              </div>
-            </div>
-          </div>
+                          <div className="flex items-center gap-1 flex-wrap">
 
-          {/* 3. TICKET LOGS REGRESSION DATAGRID */}
-          <div className="bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-800 shadow-sm overflow-hidden min-h-[400px]">
-            {filteredTickets.length === 0 ? (
-              <div className="py-24 px-6 text-center space-y-3 flex flex-col items-center justify-center max-w-lg mx-auto">
-                <div className="p-4 bg-slate-50 dark:bg-slate-950/40 rounded-full text-slate-400">
-                  <ClipboardList size={32} />
-                </div>
-                <h3 className="text-base font-black uppercase tracking-wider text-slate-700 dark:text-slate-300">
-                  No Regression Tickets Found
-                </h3>
-                <p className="text-xs text-slate-400 dark:text-slate-500 font-medium leading-relaxed">
-                  We couldn't match any {activeQuarter} regression parameters in the active set with your search queries. Consider adjusting filters or clearing parameters to inspect raw items.
-                </p>
-                <button
-                  onClick={() => {
-                    setSearchTerm("");
-                    setSelectedProject("All");
-                    setSelectedType("All");
-                    setSelectedStatus("All");
-                  }}
-                  className="mt-2 text-xs font-black uppercase tracking-widest bg-slate-900 hover:bg-slate-800 dark:bg-slate-100 dark:hover:bg-slate-200 hover:opacity-90 transition-all px-4 py-2.5 rounded-xl text-white dark:text-slate-900 shadow"
-                >
-                  Reset Filters
-                </button>
-              </div>
-            ) : (
-              <div className="overflow-x-auto">
-                <table className="w-full table-fixed min-w-[1000px]">
-                  <thead>
-                    <tr className="bg-slate-50/50 dark:bg-slate-950/20 border-b border-slate-150 dark:border-slate-805">
-                      <th className="w-[12%] px-6 py-4 text-left text-[9.5px] font-black uppercase tracking-widest text-slate-500 dark:text-slate-450">
-                        Key &amp; Project
-                      </th>
-                      <th className="w-[15%] px-4 py-4 text-left text-[9.5px] font-black uppercase tracking-widest text-slate-500 dark:text-slate-450">
-                        Regression Category
-                      </th>
-                      <th className="w-[18%] px-4 py-4 text-left text-[9.5px] font-black uppercase tracking-widest text-slate-500 dark:text-slate-450">
-                        Ticket summary
-                      </th>
-                      <th className="w-[22%] px-4 py-4 text-left text-[9.5px] font-black uppercase tracking-widest text-slate-500 dark:text-slate-450">
-                        Root Cause
-                      </th>
-                      <th className="w-[22%] px-4 py-4 text-left text-[9.5px] font-black uppercase tracking-widest text-slate-500 dark:text-slate-450">
-                        Action Plan &amp; Prevention
-                      </th>
-                      <th className="w-[11%] px-4 py-4 text-left text-[9.5px] font-black uppercase tracking-widest text-slate-500 dark:text-slate-450">
-                        Status
-                      </th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-slate-150 dark:divide-slate-805/40">
-                    {filteredTickets.map(({ issue, regressionType, project }) => {
-                      const { rootCause, actionPlan, status, isAnalysed, username } = getTicketAnalysisData(issue.id);
-                      const directLink = jiraBaseUrl ? `${jiraBaseUrl.replace(/\/$/, "")}/browse/${issue.key}` : "#";
+                            <a
+                              href={directLink}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="text-xs font-mono font-black text-blue-500 hover:text-blue-600 dark:text-blue-400 dark:hover:text-blue-300 flex items-center gap-0.5 hover:underline"
+                              title="Open ticket in Jira"
+                            >
+                              {issue.key}
+                              <ExternalLink size={8} />
+                            </a>
 
-                      return (
-                        <tr 
-                          key={issue.id} 
-                          className="group hover:bg-slate-50/30 dark:hover:bg-slate-950/10 transition-colors"
-                        >
-                          {/* Ticket Key & Project Interface */}
-                          <td className="px-6 py-4 align-top space-y-1">
-                            <div className="flex items-center gap-1 flex-wrap">
-                              <a
-                                href={directLink}
-                                target="_blank"
-                                rel="noopener noreferrer"
-                                className="text-xs font-mono font-black text-blue-500 hover:text-blue-600 dark:text-blue-400 dark:hover:text-blue-300 flex items-center gap-0.5 hover:underline"
-                                title="Open ticket in Jira"
-                              >
-                                {issue.key}
-                                <ExternalLink size={8} />
-                              </a>
-                            </div>
-                            {/* Project label */}
-                            <div>
-                              <span className={`text-[8.5px] font-black tracking-widest uppercase px-2 py-0.5 rounded-full border border-opacity-70 ${
-                                project === "HOPE" 
-                                  ? "bg-purple-50 border-purple-250 text-purple-600 dark:bg-purple-950/20 dark:border-purple-900/30 dark:text-purple-400" 
-                                  : project === "CIP"
-                                    ? "bg-amber-50 border-amber-250 text-amber-600 dark:bg-amber-950/20 dark:border-amber-900/30 dark:text-amber-400"
-                                    : "bg-blue-50 border-blue-250 text-blue-600 dark:bg-blue-950/20 dark:border-blue-900/30 dark:text-blue-400"
-                              }`}>
-                                {project}
-                              </span>
-                            </div>
-                          </td>
+                          </div>
 
-                          {/* Regression Category type */}
-                          <td className="px-4 py-4 align-top">
-                            <span className={`inline-block text-[9.5px] font-bold border rounded-lg px-2 py-1 shadow-sm font-sans ${getRegressionTypeBadge(regressionType)}`}>
-                              {regressionType}
+                          <div>
+
+                            <span className="text-[8.5px] font-black tracking-widest uppercase px-2 py-0.5 rounded-full border bg-blue-50 border-blue-200 text-blue-600 dark:bg-blue-950/20 dark:border-blue-900/30 dark:text-blue-400">
+                              PT
                             </span>
-                          </td>
 
-                          {/* Ticket Summary */}
-                          <td className="px-4 py-4 align-top">
-                            <p className="text-xs font-bold font-sans text-slate-800 dark:text-slate-100 line-clamp-2 leading-snug group-hover:text-indigo-600 dark:group-hover:text-indigo-400 transition-colors">
-                              {issue.fields.summary}
-                            </p>
-                          </td>
+                          </div>
 
-                          {/* Root Cause (Already saved) */}
-                          <td className="px-4 py-4 align-top text-xs">
-                            <div className="max-h-[100px] overflow-y-auto scrollbar-thin space-y-1">
-                              <div>{renderTextContent(rootCause)}</div>
-                              {username && (
-                                <div className="text-[9px] text-indigo-500 font-bold dark:text-indigo-400 font-mono uppercase tracking-wide mt-1">
-                                  BY: {username}
-                                </div>
+                        </td>
+
+                        {/* REGRESSION CATEGORY */}
+
+                        <td className="px-4 py-4 align-top">
+
+                          <span
+                            className={`inline-block text-[9.5px] font-bold border rounded-lg px-2 py-1 shadow-sm ${getRegressionTypeBadge(
+                              regressionType
+                            )}`}
+                          >
+                            {regressionType}
+                          </span>
+
+                        </td>
+
+                        {/* SUMMARY */}
+
+                        <td className="px-4 py-4 align-top">
+
+                          <p className="text-xs font-bold text-slate-800 dark:text-slate-100 line-clamp-2 leading-snug group-hover:text-indigo-600 dark:group-hover:text-indigo-400 transition-colors">
+                            {issue.fields.summary}
+                          </p>
+
+                        </td>
+
+                        {/* ROOT CAUSE */}
+
+                        <td className="px-4 py-4 align-top text-xs">
+
+                          <div className="max-h-[100px] overflow-y-auto scrollbar-thin space-y-1">
+
+                            <div>
+                              {renderTextContent(
+                                rootCause
                               )}
                             </div>
-                          </td>
 
-                          {/* Action Plan (Already saved) */}
-                          <td className="px-4 py-4 align-top text-xs text-slate-600 dark:text-slate-400 font-medium">
-                            <div className="max-h-[100px] overflow-y-auto scrollbar-thin">
-                              {renderTextContent(actionPlan)}
-                            </div>
-                          </td>
+                            {username && (
+                              <div className="text-[9px] text-indigo-500 font-bold dark:text-indigo-400 font-mono uppercase tracking-wide mt-1">
+                                BY: {username}
+                              </div>
+                            )}
 
-                          {/* Diagnostic status and edit link */}
-                          <td className="px-4 py-4 align-top space-y-2">
-                            <div>
-                              {getStatusBadge(status)}
-                            </div>
-                            {/* Open editor modal directly */}
-                            <div>
-                              <button
-                                onClick={() => setAnalyzingTicket({ id: issue.id, key: issue.key })}
-                                className="text-[10px] font-black uppercase text-indigo-600 hover:text-indigo-700 dark:text-indigo-400 dark:hover:text-indigo-300 flex items-center gap-1 transition-colors cursor-pointer bg-transparent border-0"
-                              >
-                                <Edit3 size={10} />
-                                {isAnalysed ? "Edit Analysis" : "Analyze ticket"}
-                              </button>
-                            </div>
-                          </td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
-              </div>
-            )}
+                          </div>
+
+                        </td>
+
+                        {/* ACTION PLAN */}
+
+                        <td className="px-4 py-4 align-top text-xs text-slate-600 dark:text-slate-400 font-medium">
+
+                          <div className="max-h-[100px] overflow-y-auto scrollbar-thin">
+                            {renderTextContent(
+                              actionPlan
+                            )}
+                          </div>
+
+                        </td>
+
+                        {/* STATUS */}
+
+                        <td className="px-4 py-4 align-top space-y-2">
+
+                          <div>
+                            {getStatusBadge(status)}
+                          </div>
+
+                          <div>
+
+                            <button
+                              onClick={() =>
+                                setAnalyzingTicket({
+                                  id: issue.id,
+                                  key: issue.key,
+                                })
+                              }
+                              className="text-[10px] font-black uppercase text-indigo-600 hover:text-indigo-700 dark:text-indigo-400 dark:hover:text-indigo-300 flex items-center gap-1 transition-colors cursor-pointer bg-transparent border-0"
+                            >
+
+                              <Edit3 size={10} />
+
+                              {isAnalysed
+                                ? "Edit Analysis"
+                                : "Analyze ticket"}
+
+                            </button>
+
+                          </div>
+
+                        </td>
+
+                      </tr>
+                    );
+                  }
+                )}
+
+              </tbody>
+
+            </table>
+
           </div>
-        </>
-      )}
+        )}
 
-      {/* 4. MODAL DIALOG ANALYSIS ENTRY WORKSPACE */}
+      </div>
+
+      {/* ========================================================
+          TICKET ANALYSIS MODAL
+      ======================================================== */}
+
       {analyzingTicket && (
         <TicketAnalysis
           issueId={analyzingTicket.id}
           issueKey={analyzingTicket.key}
           feedback={
-            issueFeedback[analyzingTicket.id] || {
+            issueFeedback[
+              analyzingTicket.id
+            ] || {
               notes: [],
               isBlocked: false,
               history: [],
             }
           }
-          updateFeedback={(updates) => updateFeedbackForIssue(analyzingTicket.id, updates)}
-          isDarkTheme={false}
+          updateFeedback={(updates) =>
+            updateFeedbackForIssue(
+              analyzingTicket.id,
+              updates
+            )
+          }
+          isDarkTheme={isDarkTheme}
           isOpen={true}
-          onClose={() => setAnalyzingTicket(null)}
+          onClose={() =>
+            setAnalyzingTicket(null)
+          }
         />
       )}
+
     </div>
   );
 };

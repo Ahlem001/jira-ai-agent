@@ -41,7 +41,7 @@ Guidance for agents working in this repository.
 - [`TicketAnalysis.tsx`](src/components/TicketAnalysis.tsx) treats the history array as canonical and caps at 30 entries.
 
 ## Access control
-- Admin is hardcoded to username `yriahi` (email prefix check). Non-admins are restricted to PI planning / PI analysis / rejection views.
+- Admin is hardcoded to username `ahleeemdabbous3` (email prefix check). Non-admins are restricted to PI planning / PI analysis / rejection views.
 - Non-admin view defaults: `pi_planning`. Admin defaults: `dashboard`.
 
 ## UI conventions

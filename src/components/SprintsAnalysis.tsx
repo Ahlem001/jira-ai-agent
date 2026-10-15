@@ -29,6 +29,7 @@ interface SprintsAnalysisProps {
   isLoading: boolean;
   q2PlannedIssues?: JiraIssue[];
   q2UnplannedIssues?: JiraIssue[];
+  isDarkTheme?: boolean;
 }
 
 export const SprintsAnalysis: React.FC<SprintsAnalysisProps> = ({
@@ -39,6 +40,7 @@ export const SprintsAnalysis: React.FC<SprintsAnalysisProps> = ({
   isLoading = false,
   q2PlannedIssues = [],
   q2UnplannedIssues = [],
+  isDarkTheme = true,
 }) => {
   const allIssues = useMemo(() => {
     const uniqueMap = new Map<string, JiraIssue>();
@@ -63,12 +65,12 @@ export const SprintsAnalysis: React.FC<SprintsAnalysisProps> = ({
   // Local UI filters state
   const [searchTerm, setSearchTerm] = useState("");
   const [selectedSprintId, setSelectedSprintId] = useState<number | "All">("All");
-  const [activeProjectTab, setActiveProjectTab] = useState<"All" | "TEF" | "HOPE" | "CIP">("All");
+  const [activeProjectTab, setActiveProjectTab] = useState<"All" | "PT">("All");
   const [statusFilter, setStatusFilter] = useState<string>("All");
   const [chartMetric, setChartMetric] = useState<"SP" | "Count">("SP");
-  const [projectTrendsTab, setProjectTrendsTab] = useState<"All" | "TEF" | "HOPE" | "CIP">("All");
+  const [projectTrendsTab, setProjectTrendsTab] = useState<"All" | "PT">("All");
   const [showOnlyQ2, setShowOnlyQ2] = useState(false);
-  const [sprintProjectFilter, setSprintProjectFilter] = useState<"All" | "TEF" | "HOPE" | "CIP">("All");
+  const [sprintProjectFilter, setSprintProjectFilter] = useState<"All" | "PT">("All");
 
   const q2AllIssues = useMemo(() => [...q2PlannedIssues, ...q2UnplannedIssues], [q2PlannedIssues, q2UnplannedIssues]);
   const q2AllIssuesKeys = useMemo(() => new Set(q2AllIssues.map(issue => issue.key)), [q2AllIssues]);
@@ -191,13 +193,11 @@ export const SprintsAnalysis: React.FC<SprintsAnalysisProps> = ({
     return typeof val === "number" ? val : parseFloat(val) || 0;
   };
 
-  // Helper to determine the project tag (TEF, HOPE, CIP)
-  const getProjectName = (issue: JiraIssue): "TEF" | "HOPE" | "CIP" | string => {
-    if (!issue || !issue.key) return "TEF";
-    if (issue.key.startsWith("HOPE-")) return "HOPE";
-    if (issue.key.startsWith("CIP-")) return "CIP";
-    if (issue.key.startsWith("TEF-")) return "TEF";
-    return issue.key.split("-")[0] || "TEF";
+  // Helper to determine the project tag (PT only)
+  const getProjectName = (issue: JiraIssue): "PT" | string => {
+    if (!issue || !issue.key) return "PT";
+    if (issue.key.startsWith("PT-")) return "PT";
+    return issue.key.split("-")[0] || "PT";
   };
 
   // Helper to retrieve the last sprint added to an issue based on history, falling back to maximum ID
@@ -265,7 +265,7 @@ export const SprintsAnalysis: React.FC<SprintsAnalysisProps> = ({
     return sortedById[0];
   };
 
-  // 1. Classify tickets by sprint and by project (TEF, HOPE, CIP)
+  // 1. Classify tickets by sprint and by project (PT)
   const sprintClassificationDataset = useMemo(() => {
     const defaultSprintsMap = new Map<number, { sprint: Sprint; key: string, issues: JiraIssue[] }>();
     const noSprintIssues: JiraIssue[] = [];
@@ -302,12 +302,12 @@ export const SprintsAnalysis: React.FC<SprintsAnalysisProps> = ({
     const list = Array.from(defaultSprintsMap.values()).map((group) => {
       const issues = group.issues;
       
-      const tefIssues = issues.filter((i) => getProjectName(i) === "TEF");
-      const hopeIssues = issues.filter((i) => getProjectName(i) === "HOPE");
-      const cipIssues = issues.filter((i) => getProjectName(i) === "CIP");
+      const tefIssues = issues.filter((i) => getProjectName(i) === "PT");
+      const hopeIssues: JiraIssue[] = [];
+      const cipIssues: JiraIssue[] = [];
       const othersIssues = issues.filter((i) => {
         const p = getProjectName(i);
-        return p !== "TEF" && p !== "HOPE" && p !== "CIP";
+        return p !== "PT";
       });
 
       const tefPoints = tefIssues.reduce((acc, i) => acc + getStoryPoints(i), 0);
@@ -387,12 +387,12 @@ export const SprintsAnalysis: React.FC<SprintsAnalysisProps> = ({
 
     // Append unassigned backlog bucket if it contains elements
     if (noSprintIssues.length > 0) {
-      const tefIssues = noSprintIssues.filter((i) => getProjectName(i) === "TEF");
-      const hopeIssues = noSprintIssues.filter((i) => getProjectName(i) === "HOPE");
-      const cipIssues = noSprintIssues.filter((i) => getProjectName(i) === "CIP");
+      const tefIssues = noSprintIssues.filter((i) => getProjectName(i) === "PT");
+      const hopeIssues: JiraIssue[] = [];
+      const cipIssues: JiraIssue[] = [];
       const othersIssues = noSprintIssues.filter((i) => {
         const p = getProjectName(i);
-        return p !== "TEF" && p !== "HOPE" && p !== "CIP";
+        return p !== "PT";
       });
 
       const completedCount = noSprintIssues.filter((i) => {
@@ -425,9 +425,7 @@ export const SprintsAnalysis: React.FC<SprintsAnalysisProps> = ({
   const filteredSprints = useMemo(() => {
     if (sprintProjectFilter === "All") return sprintClassificationDataset;
     return sprintClassificationDataset.filter(s => {
-      if (sprintProjectFilter === "TEF") return s.tefCount > 0;
-      if (sprintProjectFilter === "HOPE") return s.hopeCount > 0;
-      if (sprintProjectFilter === "CIP") return s.cipCount > 0;
+      if (sprintProjectFilter === "PT") return s.tefCount > 0;
       return false;
     });
   }, [sprintClassificationDataset, sprintProjectFilter]);
@@ -476,9 +474,9 @@ export const SprintsAnalysis: React.FC<SprintsAnalysisProps> = ({
     return sprintClassificationDataset
       .filter((g) => {
         if (g.sprint.id === 0) return false; // exclude backlog
-        if (projectTrendsTab === "TEF") return g.tefCount > 0;
-        if (projectTrendsTab === "HOPE") return g.hopeCount > 0;
-        if (projectTrendsTab === "CIP") return g.cipCount > 0;
+        if (projectTrendsTab === "PT") return g.tefCount > 0;
+        if (projectTrendsTab === "PT") return g.hopeCount > 0;
+        if (projectTrendsTab === "PT") return g.cipCount > 0;
         return true;
       })
       .map((g) => {
@@ -486,24 +484,24 @@ export const SprintsAnalysis: React.FC<SprintsAnalysisProps> = ({
         let completedCount = g.completedIssues;
         let totalCount = g.totalIssues;
 
-        if (projectTrendsTab === "TEF") {
-          const tefIssues = g.issues.filter((i) => getProjectName(i) === "TEF");
+        if (projectTrendsTab === "PT") {
+          const tefIssues = g.issues.filter((i) => getProjectName(i) === "PT");
           totalCount = tefIssues.length;
           completedCount = tefIssues.filter((i) => {
             const name = i.fields.status?.name?.toLowerCase() || "";
             const cat = i.fields.status?.statusCategory?.name?.toLowerCase() || "";
             return name === "resolved" || name === "closed" || name === "done" || cat === "done" || cat === "complete";
           }).length;
-        } else if (projectTrendsTab === "HOPE") {
-          const hopeIssues = g.issues.filter((i) => getProjectName(i) === "HOPE");
+        } else if (projectTrendsTab === "PT") {
+          const hopeIssues = g.issues.filter((i) => getProjectName(i) === "PT");
           totalCount = hopeIssues.length;
           completedCount = hopeIssues.filter((i) => {
             const name = i.fields.status?.name?.toLowerCase() || "";
             const cat = i.fields.status?.statusCategory?.name?.toLowerCase() || "";
             return name === "resolved" || name === "closed" || name === "done" || cat === "done" || cat === "complete";
           }).length;
-        } else if (projectTrendsTab === "CIP") {
-          const cipIssues = g.issues.filter((i) => getProjectName(i) === "CIP");
+        } else if (projectTrendsTab === "PT") {
+          const cipIssues = g.issues.filter((i) => getProjectName(i) === "PT");
           totalCount = cipIssues.length;
           completedCount = cipIssues.filter((i) => {
             const name = i.fields.status?.name?.toLowerCase() || "";
@@ -516,18 +514,16 @@ export const SprintsAnalysis: React.FC<SprintsAnalysisProps> = ({
 
         return {
           name: g.sprint.name.replace("System Test ", "").replace("IPBasis", "IPB"),
-          TEF: chartMetric === "SP" ? Math.round(g.tefPoints) : g.tefCount,
-          HOPE: chartMetric === "SP" ? Math.round(g.hopePoints) : g.hopeCount,
-          CIP: chartMetric === "SP" ? Math.round(g.cipPoints) : g.cipCount,
+          PT: chartMetric === "SP"
+            ? Math.round(g.tefPoints + g.hopePoints + g.cipPoints)
+            : g.tefCount + g.hopeCount + g.cipCount,
           Others: chartMetric === "SP" ? Math.round(g.othersPoints) : g.othersCount,
           Value: chartMetric === "SP"
-            ? projectTrendsTab === "TEF" ? Math.round(g.tefPoints)
-              : projectTrendsTab === "HOPE" ? Math.round(g.hopePoints)
-              : projectTrendsTab === "CIP" ? Math.round(g.cipPoints)
+            ? projectTrendsTab === "PT"
+              ? Math.round(g.tefPoints + g.hopePoints + g.cipPoints)
               : Math.round(g.totalPoints)
-            : projectTrendsTab === "TEF" ? g.tefCount
-              : projectTrendsTab === "HOPE" ? g.hopeCount
-              : projectTrendsTab === "CIP" ? g.cipCount
+            : projectTrendsTab === "PT"
+              ? g.tefCount + g.hopeCount + g.cipCount
               : g.totalIssues,
           "Total SP": Math.round(g.totalPoints),
           "Total Items": g.totalIssues,
@@ -662,50 +658,50 @@ export const SprintsAnalysis: React.FC<SprintsAnalysisProps> = ({
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-6">
         <div className="bg-white dark:bg-slate-900 p-6 rounded-3xl border border-slate-200 dark:border-slate-800 shadow-sm flex flex-col justify-between">
           <div className="space-y-2">
-            <span className="text-[10px] uppercase tracking-widest font-black text-slate-400">
+            <span className="text-[10px] uppercase tracking-widest font-black text-slate-400 dark:text-slate-300">
               Active Sprints Tracked
             </span>
             <div className="flex items-baseline gap-1.5">
               <h3 className="text-4xl font-black text-slate-805 dark:text-slate-100 tracking-tight">
                 {isLoading ? <RefreshCw className="animate-spin text-blue-500 inline h-8 w-8" /> : stats.activeSprintsCount}
               </h3>
-              <span className="text-xs text-slate-400 font-bold">sprints</span>
+              <span className="text-xs text-slate-400 font-bold dark:text-slate-300">sprints</span>
             </div>
           </div>
-          <p className="mt-4 text-[11px] text-slate-500 border-t border-slate-100 dark:border-slate-800/80 pt-2">
+          <p className="mt-4 text-[11px] text-slate-500 border-t border-slate-100 dark:border-slate-800/80 pt-2 dark:text-slate-300">
             Active PI Sprints parsed on client dataset
           </p>
         </div>
 
         <div className="bg-white dark:bg-slate-900 p-6 rounded-3xl border border-slate-200 dark:border-slate-800 shadow-sm flex flex-col justify-between">
           <div className="space-y-2">
-            <span className="text-[10px] uppercase tracking-widest font-black text-slate-400">
+            <span className="text-[10px] uppercase tracking-widest font-black text-slate-400 dark:text-slate-300">
               Total Sprint Tickets
             </span>
             <div className="flex items-baseline gap-1.5">
               <h3 className="text-4xl font-black text-indigo-600 dark:text-indigo-400 tracking-tight">
                 {stats.totalSprintIssues}
               </h3>
-              <span className="text-xs text-slate-400 font-bold">items</span>
+              <span className="text-xs text-slate-400 font-bold dark:text-slate-300">items</span>
             </div>
           </div>
           <div className="mt-4 pt-2 border-t border-slate-100 dark:border-slate-800/80 flex items-center justify-between text-xs text-slate-500 dark:text-slate-405 font-bold">
-            <span className="text-blue-500">TEF: {stats.totalTefCount}</span>
-            <span className="text-purple-500">HOPE: {stats.totalHopeCount}</span>
-            <span className="text-amber-500">CIP: {stats.totalCipCount}</span>
+            <span className="text-blue-500">
+              PT: {stats.totalTefCount + stats.totalHopeCount + stats.totalCipCount}
+            </span>
           </div>
         </div>
 
         <div className="bg-white dark:bg-slate-900 p-6 rounded-3xl border border-slate-200 dark:border-slate-800 shadow-sm flex flex-col justify-between">
           <div className="space-y-2">
-            <span className="text-[10px] uppercase tracking-widest font-black text-slate-400">
+            <span className="text-[10px] uppercase tracking-widest font-black text-slate-400 dark:text-slate-300">
               AGGREGATED STORY POINTS
             </span>
             <div className="flex items-baseline gap-1.5">
               <h3 className="text-4xl font-black text-emerald-600 dark:text-emerald-400 tracking-tight">
                 {stats.totalSprintPoints}
               </h3>
-              <span className="text-xs text-slate-400 font-bold">SP</span>
+              <span className="text-xs text-slate-400 font-bold dark:text-slate-300">SP</span>
             </div>
             {/* Simple sparkbar of project breakdown */}
             <div className="w-full flex h-1.5 rounded-full overflow-hidden">
@@ -714,24 +710,24 @@ export const SprintsAnalysis: React.FC<SprintsAnalysisProps> = ({
               <div className="bg-amber-500" style={{ width: `${stats.totalSprintIssues > 0 ? (stats.totalCipCount / stats.totalSprintIssues) * 100 : 34}%` }} />
             </div>
           </div>
-          <p className="mt-4 text-[11px] text-slate-500 border-t border-slate-100 dark:border-slate-800/80 pt-2">
+          <p className="mt-4 text-[11px] text-slate-500 border-t border-slate-100 dark:border-slate-800/80 pt-2 dark:text-slate-300">
             Accumulated estimation weight
           </p>
         </div>
 
         <div className="bg-white dark:bg-slate-900 p-6 rounded-3xl border border-slate-200 dark:border-slate-800 shadow-sm flex flex-col justify-between">
           <div className="space-y-2">
-            <span className="text-[10px] uppercase tracking-widest font-black text-slate-400">
+            <span className="text-[10px] uppercase tracking-widest font-black text-slate-400 dark:text-slate-300">
               Unscheduled Backlog
             </span>
             <div className="flex items-baseline gap-1.5">
               <h3 className="text-4xl font-black text-amber-600 dark:text-amber-400 tracking-tight">
                 {stats.backlogCount}
               </h3>
-              <span className="text-xs text-slate-400 font-bold">tickets</span>
+              <span className="text-xs text-slate-400 font-bold dark:text-slate-300">tickets</span>
             </div>
           </div>
-          <p className="mt-4 text-[11px] text-slate-500 border-t border-slate-100 dark:border-slate-800/80 pt-2">
+          <p className="mt-4 text-[11px] text-slate-500 border-t border-slate-100 dark:border-slate-800/80 pt-2 dark:text-slate-300">
             Issues not assigned to any Sprint
           </p>
         </div>
@@ -750,7 +746,7 @@ export const SprintsAnalysis: React.FC<SprintsAnalysisProps> = ({
                   q2Stats?.totalQ2Count || 0
                 )}
               </h3>
-              <span className="text-xs text-slate-400 font-bold">issues</span>
+              <span className="text-xs text-slate-400 font-bold dark:text-slate-300">issues</span>
             </div>
             {/* Visual Micro Progress Bar */}
             <div className="w-full bg-slate-100 dark:bg-slate-800 h-2 rounded-full overflow-hidden">
@@ -760,12 +756,12 @@ export const SprintsAnalysis: React.FC<SprintsAnalysisProps> = ({
               />
             </div>
           </div>
-          <p className="mt-4 text-[11px] text-slate-500 border-t border-slate-100 dark:border-slate-800/80 pt-2 font-bold flex flex-col gap-1">
+          <p className="mt-4 text-[11px] text-slate-500 border-t border-slate-100 dark:border-slate-800/80 pt-2 font-bold flex flex-col gap-1 dark:text-slate-300">
             <span className="flex justify-between">
               <span className="text-emerald-600">Plan: {q2Stats?.plannedCount || 0}</span>
               <span className="text-rose-500">Unplan: {q2Stats?.unplannedCount || 0}</span>
             </span>
-            <span className="text-[10px] text-slate-400 font-medium flex justify-between">
+            <span className="text-[10px] text-slate-400 font-medium flex justify-between dark:text-slate-300">
                Completed progress rate: <b className="text-indigo-600 dark:text-indigo-400">{q2Stats?.completionRate || 0}%</b>
             </span>
           </p>
@@ -786,7 +782,7 @@ export const SprintsAnalysis: React.FC<SprintsAnalysisProps> = ({
                   <h3 className="text-sm font-black uppercase text-slate-800 dark:text-slate-200 tracking-wider">
                     Sprint Velocity & Progress Trends
                   </h3>
-                  <p className="text-xs text-slate-400 font-medium font-sans">
+                  <p className="text-xs text-slate-400 font-medium font-sans dark:text-slate-300">
                     Analyzing project allocation loads alongside actual sprint closure percentages
                   </p>
                 </div>
@@ -819,20 +815,20 @@ export const SprintsAnalysis: React.FC<SprintsAnalysisProps> = ({
 
             {/* Split by Project Selector Tabs */}
             <div className="flex flex-wrap items-center gap-1 bg-slate-50 dark:bg-slate-950/30 p-1 rounded-xl w-fit border border-slate-150 dark:border-slate-850">
-              <span className="text-[9px] uppercase font-black tracking-widest text-slate-400 px-2">
+              <span className="text-[9px] uppercase font-black tracking-widest text-slate-400 px-2 dark:text-slate-300">
                 PROJECT TRENDS:
               </span>
-              {(["All", "TEF", "HOPE", "CIP"] as const).map((proj) => (
+              {(["All", "PT"] as const).map((proj) => (
                 <button
                   key={proj}
                   onClick={() => setProjectTrendsTab(proj)}
                   className={`px-3 py-1 rounded-lg text-[10px] font-black uppercase tracking-wider transition-all cursor-pointer ${
                     projectTrendsTab === proj
-                      ? proj === "TEF"
+                      ? proj === "PT"
                         ? "bg-blue-500 text-white shadow-sm"
-                        : proj === "HOPE"
+                        : proj === "PT"
                         ? "bg-purple-600 text-white shadow-sm"
-                        : proj === "CIP"
+                        : proj === "PT"
                         ? "bg-amber-500 text-white shadow-sm"
                         : "bg-indigo-600 text-white shadow-sm"
                       : "text-slate-500 hover:text-slate-700 dark:text-slate-400 dark:hover:text-slate-205"
@@ -885,20 +881,12 @@ export const SprintsAnalysis: React.FC<SprintsAnalysisProps> = ({
                 <Legend verticalAlign="top" height={36} iconType="circle" wrapperStyle={{ fontSize: '11px', fontWeight: 'bold' }} />
                 {projectTrendsTab === "All" && (
                   <>
-                    <Bar yAxisId="left" dataKey="TEF" stackId="proj" fill="#3B82F6" name={`${chartMetric === "SP" ? "TEF SP" : "TEF Tickets"}`} radius={[0, 0, 0, 0]} />
-                    <Bar yAxisId="left" dataKey="HOPE" stackId="proj" fill="#A855F7" name={`${chartMetric === "SP" ? "HOPE SP" : "HOPE Tickets"}`} radius={[0, 0, 0, 0]} />
-                    <Bar yAxisId="left" dataKey="CIP" stackId="proj" fill="#F59E0B" name={`${chartMetric === "SP" ? "CIP SP" : "CIP Tickets"}`} radius={[0, 0, 0, 0]} />
+                    <Bar yAxisId="left" dataKey="PT" stackId="proj" fill="#3B82F6" name={`${chartMetric === "SP" ? "PT SP" : "PT Tickets"}`} radius={[0, 0, 0, 0]} />
                     <Bar yAxisId="left" dataKey="Others" stackId="proj" fill="#64748B" name={`${chartMetric === "SP" ? "Others SP" : "Others Tickets"}`} radius={[4, 4, 0, 0]} />
                   </>
                 )}
-                {projectTrendsTab === "TEF" && (
-                  <Bar yAxisId="left" dataKey="Value" fill="#3B82F6" name={`TEF Focus Load (${chartMetric === "SP" ? "SP" : "Tickets"})`} radius={[4, 4, 0, 0]} />
-                )}
-                {projectTrendsTab === "HOPE" && (
-                  <Bar yAxisId="left" dataKey="Value" fill="#A855F7" name={`HOPE Focus Load (${chartMetric === "SP" ? "SP" : "Tickets"})`} radius={[4, 4, 0, 0]} />
-                )}
-                {projectTrendsTab === "CIP" && (
-                  <Bar yAxisId="left" dataKey="Value" fill="#F59E0B" name={`CIP Focus Load (${chartMetric === "SP" ? "SP" : "Tickets"})`} radius={[4, 4, 0, 0]} />
+                {projectTrendsTab === "PT" && (
+                  <Bar yAxisId="left" dataKey="Value" fill="#3B82F6" name={`PT Focus Load (${chartMetric === "SP" ? "SP" : "Tickets"})`} radius={[4, 4, 0, 0]} />
                 )}
                 <Line yAxisId="right" type="monotone" dataKey="Completion %" stroke="#10B981" strokeWidth={3} dot={{ r: 4 }} activeDot={{ r: 6 }} name={`${projectTrendsTab === "All" ? "Overall" : projectTrendsTab} Progress Done`} />
               </ComposedChart>
@@ -918,7 +906,7 @@ export const SprintsAnalysis: React.FC<SprintsAnalysisProps> = ({
                   <h4 className="text-xs font-black uppercase text-slate-850 dark:text-slate-200 tracking-wider leading-none">
                     Focus Sprint Status
                   </h4>
-                  <span className="text-[10px] text-slate-400 font-bold">
+                  <span className="text-[10px] text-slate-400 font-bold dark:text-slate-300">
                     {activeSprintGroup?.sprint.name || "Default active view"}
                   </span>
                 </div>
@@ -930,7 +918,7 @@ export const SprintsAnalysis: React.FC<SprintsAnalysisProps> = ({
                   {/* 1. Velocity Ring Details */}
                   <div className="bg-slate-50 dark:bg-slate-950/20 rounded-2xl p-4 border border-slate-150 dark:border-slate-800/80">
                     <div className="flex items-center justify-between mb-2">
-                      <span className="text-[10px] font-black uppercase text-slate-400 tracking-wider">
+                      <span className="text-[10px] font-black uppercase text-slate-400 tracking-wider dark:text-slate-300">
                         Sprint Progress Closed
                       </span>
                       <span className="text-xs font-bold text-emerald-600 dark:text-emerald-450">
@@ -943,7 +931,7 @@ export const SprintsAnalysis: React.FC<SprintsAnalysisProps> = ({
                         style={{ width: `${activeSprintGroup.totalIssues > 0 ? (activeSprintGroup.completedIssues / activeSprintGroup.totalIssues) * 105 : 0}%` }}
                       />
                     </div>
-                    <div className="flex items-center justify-between mt-2 text-[10px] text-slate-400 font-bold">
+                    <div className="flex items-center justify-between mt-2 text-[10px] text-slate-400 font-bold dark:text-slate-300">
                       <span>0%</span>
                       <span>{Math.round(activeSprintGroup.totalPoints)} total SP estimated</span>
                       <span>100%</span>
@@ -964,7 +952,7 @@ export const SprintsAnalysis: React.FC<SprintsAnalysisProps> = ({
                           <p className="text-[11px] font-black text-slate-800 dark:text-slate-200">
                             {activeSprintHealth.unestimatedCount} Unestimated Tickets
                           </p>
-                          <p className="text-[10px] text-slate-400 leading-normal font-medium">
+                          <p className="text-[10px] text-slate-400 leading-normal font-medium dark:text-slate-300">
                             These issues contain 0 Story Points, introducing scope risk in planning.
                           </p>
                         </div>
@@ -976,7 +964,7 @@ export const SprintsAnalysis: React.FC<SprintsAnalysisProps> = ({
                           <p className="text-[11px] font-black text-slate-808 dark:text-slate-205">
                             Consistent Estimations
                           </p>
-                          <p className="text-[10px] text-slate-400 leading-normal font-medium">
+                          <p className="text-[10px] text-slate-400 leading-normal font-medium dark:text-slate-300">
                             All tickets in this sprint have estimated Story Point allocations correctly tracked.
                           </p>
                         </div>
@@ -1007,7 +995,7 @@ export const SprintsAnalysis: React.FC<SprintsAnalysisProps> = ({
                           <p className="text-[11px] font-black text-slate-805 dark:text-slate-205">
                             Capacity Balanced
                           </p>
-                          <p className="text-[10px] text-slate-400 leading-normal font-medium">
+                          <p className="text-[10px] text-slate-400 leading-normal font-medium dark:text-slate-300">
                             No resource exceeds safety load criteria (&lt;=15 SP, &lt;=5 tickets).
                           </p>
                         </div>
@@ -1022,7 +1010,7 @@ export const SprintsAnalysis: React.FC<SprintsAnalysisProps> = ({
                           <p className="text-[11px] font-black text-slate-800 dark:text-slate-200">
                             {activeSprintHealth.highSeverityIssues.length} Critical Path Focus
                           </p>
-                          <p className="text-[10px] text-slate-400 leading-normal font-medium">
+                          <p className="text-[10px] text-slate-400 leading-normal font-medium dark:text-slate-300">
                             High severity/blocker tasks demand sprint priority tracking and escalation avoidance.
                           </p>
                         </div>
@@ -1031,13 +1019,13 @@ export const SprintsAnalysis: React.FC<SprintsAnalysisProps> = ({
                   </div>
                 </div>
               ) : (
-                <div className="py-12 text-center text-slate-400 text-xs">
+                <div className="py-12 text-center text-slate-400 text-xs dark:text-slate-300">
                   Select an active sprint below to load health diagnostics.
                 </div>
               )}
             </div>
 
-            <div className="mt-4 pt-3 border-t border-slate-100 dark:border-slate-850 text-[10px] font-medium text-slate-400 flex items-center gap-1">
+            <div className="mt-4 pt-3 border-t border-slate-100 dark:border-slate-850 text-[10px] font-medium text-slate-400 flex items-center gap-1 dark:text-slate-300">
               <Info size={11} className="text-slate-350" />
               <span>Updates dynamically when switching sprint focuses.</span>
             </div>
@@ -1053,14 +1041,14 @@ export const SprintsAnalysis: React.FC<SprintsAnalysisProps> = ({
             <h4 className="text-xs font-black uppercase text-slate-550 dark:text-slate-400 tracking-wider">
               Planning Sprints
             </h4>
-            <span className="text-[10px] font-black bg-slate-100 dark:bg-slate-800 text-slate-500 px-2 py-0.5 rounded-full">
+            <span className="text-[10px] font-black bg-slate-100 dark:bg-slate-800 text-slate-500 px-2 py-0.5 rounded-full dark:text-slate-300">
               {filteredSprints.length} options
             </span>
           </div>
 
-          {/* SPRINT PROJECT FILTER (TEF, CIP, HOPE) */}
+          {/* SPRINT PROJECT FILTER (PT) */}
           <div className="bg-slate-50 dark:bg-slate-950/20 p-1 border border-slate-200/50 dark:border-slate-805 rounded-xl flex">
-            {(["All", "TEF", "HOPE", "CIP"] as const).map((proj) => {
+            {(["All", "PT"] as const).map((proj) => {
               const isActive = sprintProjectFilter === proj;
               return (
                 <button
@@ -1068,11 +1056,11 @@ export const SprintsAnalysis: React.FC<SprintsAnalysisProps> = ({
                   onClick={() => setSprintProjectFilter(proj)}
                   className={`flex-1 text-center py-2 text-[10px] font-black uppercase tracking-wider rounded-lg transition-all cursor-pointer ${
                     isActive
-                      ? proj === "TEF"
+                      ? proj === "PT"
                         ? "bg-blue-500 text-white shadow-sm font-extrabold"
-                        : proj === "HOPE"
+                        : proj === "PT"
                         ? "bg-purple-500 text-white shadow-sm font-extrabold"
-                        : proj === "CIP"
+                        : proj === "PT"
                         ? "bg-amber-500 text-white shadow-sm font-extrabold"
                         : "bg-white dark:bg-slate-900 text-blue-600 dark:text-blue-400 shadow-sm font-extrabold"
                       : "text-slate-400 hover:text-slate-700 dark:hover:text-slate-300"
@@ -1086,7 +1074,7 @@ export const SprintsAnalysis: React.FC<SprintsAnalysisProps> = ({
 
           <div className="space-y-2 max-h-[600px] overflow-y-auto pr-1">
             {filteredSprints.length === 0 ? (
-              <div className="py-12 text-center text-slate-400 text-xs">
+              <div className="py-12 text-center text-slate-400 text-xs dark:text-slate-300">
                 No active sprints contain {sprintProjectFilter} tickets.
               </div>
             ) : (
@@ -1111,7 +1099,7 @@ export const SprintsAnalysis: React.FC<SprintsAnalysisProps> = ({
                         <p className={`text-xs font-black tracking-tight ${isActive ? "text-blue-600 dark:text-blue-400" : "text-slate-800 dark:text-slate-200"}`}>
                           {g.sprint.name}
                         </p>
-                        <p className="text-[10px] text-slate-400 font-bold flex gap-2">
+                        <p className="text-[10px] text-slate-400 font-bold flex gap-2 dark:text-slate-300">
                           <span>{g.totalIssues} Tickets</span>
                           <span>•</span>
                           <span>{Math.round(g.totalPoints)} SP</span>
@@ -1129,17 +1117,17 @@ export const SprintsAnalysis: React.FC<SprintsAnalysisProps> = ({
 
                     {/* Horizontal visual project split status bar */}
                     <div className="w-full h-1.5 bg-slate-100 dark:bg-slate-800 rounded-full flex overflow-hidden">
-                      {g.tefCount > 0 && <div className="bg-blue-500 h-full" style={{ width: `${(g.tefCount / g.totalIssues) * 100}%` }} title={`TEF: ${g.tefCount}`} />}
-                      {g.hopeCount > 0 && <div className="bg-purple-500 h-full" style={{ width: `${(g.hopeCount / g.totalIssues) * 100}%` }} title={`HOPE: ${g.hopeCount}`} />}
-                      {g.cipCount > 0 && <div className="bg-amber-500 h-full" style={{ width: `${(g.cipCount / g.totalIssues) * 100}%` }} title={`CIP: ${g.cipCount}`} />}
+                      {g.tefCount > 0 && <div className="bg-blue-500 h-full" style={{ width: `${(g.tefCount / g.totalIssues) * 100}%` }} title={`PT: ${g.tefCount}`} />}
+                      {g.hopeCount > 0 && <div className="bg-purple-500 h-full" style={{ width: `${(g.hopeCount / g.totalIssues) * 100}%` }} title={`PT: ${g.hopeCount}`} />}
+                      {g.cipCount > 0 && <div className="bg-amber-500 h-full" style={{ width: `${(g.cipCount / g.totalIssues) * 100}%` }} title={`PT: ${g.cipCount}`} />}
                       {g.othersCount > 0 && <div className="bg-slate-400 h-full" style={{ width: `${(g.othersCount / g.totalIssues) * 100}%` }} title={`Others: ${g.othersCount}`} />}
                     </div>
 
                     {/* Micro subtext with counts */}
-                    <div className="flex items-center gap-2 text-[9px] font-bold text-slate-400 uppercase tracking-widest mt-0.5">
-                      {g.tefCount > 0 && <span className="flex items-center gap-0.5"><span className="w-1 h-1 rounded bg-blue-500" /> TEF {g.tefCount}</span>}
-                      {g.hopeCount > 0 && <span className="flex items-center gap-0.5"><span className="w-1 h-1 rounded bg-purple-500" /> HOPE {g.hopeCount}</span>}
-                      {g.cipCount > 0 && <span className="flex items-center gap-0.5"><span className="w-1 h-1 rounded bg-amber-500" /> CIP {g.cipCount}</span>}
+                    <div className="flex items-center gap-2 text-[9px] font-bold text-slate-400 uppercase tracking-widest mt-0.5 dark:text-slate-300">
+                      {g.tefCount > 0 && <span className="flex items-center gap-0.5"><span className="w-1 h-1 rounded bg-blue-500" /> PT {g.tefCount}</span>}
+                      {g.hopeCount > 0 && <span className="flex items-center gap-0.5"><span className="w-1 h-1 rounded bg-purple-500" /> PT {g.hopeCount}</span>}
+                      {g.cipCount > 0 && <span className="flex items-center gap-0.5"><span className="w-1 h-1 rounded bg-amber-500" /> PT {g.cipCount}</span>}
                     </div>
                   </button>
                 );
@@ -1154,7 +1142,7 @@ export const SprintsAnalysis: React.FC<SprintsAnalysisProps> = ({
           {/* Active Sprint Name Header */}
           <div className="flex flex-col sm:flex-row sm:items-center justify-between border-b border-slate-100 dark:border-slate-800/80 pb-6 gap-4">
             <div>
-              <span className="text-[10px] font-black uppercase tracking-widest text-slate-400">
+              <span className="text-[10px] font-black uppercase tracking-widest text-slate-400 dark:text-slate-300">
                 ACTIVE FOCUS WORKSPACE
               </span>
               <h2 className="text-lg font-black text-slate-800 dark:text-slate-100 tracking-tight">
@@ -1173,7 +1161,7 @@ export const SprintsAnalysis: React.FC<SprintsAnalysisProps> = ({
             </div>
           </div>
 
-          {/* PROJECT SUBLIST TABS CONTROLLER (TEF, HOPE, CIP) */}
+          {/* PROJECT SUBLIST TABS CONTROLLER (PT) */}
           <div className="bg-slate-50 dark:bg-slate-950/20 p-1 rounded-2xl flex border border-slate-200/50 dark:border-slate-800/60 overflow-x-auto scrollbar-none">
             <button
               onClick={() => setActiveProjectTab("All")}
@@ -1186,41 +1174,21 @@ export const SprintsAnalysis: React.FC<SprintsAnalysisProps> = ({
               All Projects ({activeSprintGroup ? activeSprintGroup.totalIssues : 0})
             </button>
             <button
-              onClick={() => setActiveProjectTab("TEF")}
+              onClick={() => setActiveProjectTab("PT")}
               className={`flex-1 text-center py-2.5 text-[11px] font-black uppercase tracking-wider rounded-xl transition-all whitespace-nowrap cursor-pointer ${
-                activeProjectTab === "TEF"
+                activeProjectTab === "PT"
                   ? "bg-blue-500 text-white shadow"
                   : "text-slate-450 hover:text-slate-700 dark:hover:text-slate-300"
               }`}
             >
-              TEF Project ({activeSprintGroup ? activeSprintGroup.tefCount : 0})
-            </button>
-            <button
-              onClick={() => setActiveProjectTab("HOPE")}
-              className={`flex-1 text-center py-2.5 text-[11px] font-black uppercase tracking-wider rounded-xl transition-all whitespace-nowrap cursor-pointer ${
-                activeProjectTab === "HOPE"
-                  ? "bg-purple-500 text-white shadow"
-                  : "text-slate-450 hover:text-slate-700 dark:hover:text-slate-300"
-              }`}
-            >
-              HOPE Project ({activeSprintGroup ? activeSprintGroup.hopeCount : 0})
-            </button>
-            <button
-              onClick={() => setActiveProjectTab("CIP")}
-              className={`flex-1 text-center py-2.5 text-[11px] font-black uppercase tracking-wider rounded-xl transition-all whitespace-nowrap cursor-pointer ${
-                activeProjectTab === "CIP"
-                  ? "bg-amber-500 text-white shadow"
-                  : "text-slate-450 hover:text-slate-700 dark:hover:text-slate-300"
-              }`}
-            >
-              CIP Project ({activeSprintGroup ? activeSprintGroup.cipCount : 0})
+              PT Project ({activeSprintGroup ? activeSprintGroup.tefCount : 0})
             </button>
           </div>
 
           {/* ADVANCED CRITERIA BAR IN THE SPRINT ROW */}
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
             <div className="relative flex items-center">
-              <Search size={14} className="absolute left-3 text-slate-400" />
+              <Search size={14} className="absolute left-3 text-slate-400 dark:text-slate-300" />
               <input
                 type="text"
                 placeholder="Search ticket key, summary, assignee..."
@@ -1305,7 +1273,7 @@ export const SprintsAnalysis: React.FC<SprintsAnalysisProps> = ({
           {/* DATAGRID ROW RENDERING */}
           <div className="border border-slate-150 dark:border-slate-800 rounded-2xl overflow-hidden shadow-sm">
             {filteredIssues.length === 0 ? (
-              <div className="py-16 text-center text-slate-400 space-y-2 flex flex-col items-center">
+              <div className="py-16 text-center text-slate-400 space-y-2 flex flex-col items-center dark:text-slate-300">
                 <Layers size={24} className="text-slate-350" />
                 <p className="text-xs font-black uppercase tracking-wider text-slate-705 dark:text-slate-350">
                   No tickets match search parameters
@@ -1319,19 +1287,19 @@ export const SprintsAnalysis: React.FC<SprintsAnalysisProps> = ({
                 <table className="w-full table-fixed min-w-[750px]">
                   <thead>
                     <tr className="bg-slate-50/50 dark:bg-slate-950/20 border-b border-slate-150 dark:border-slate-800">
-                      <th className="w-[18%] px-4 py-3 text-left text-[9.5px] font-black uppercase tracking-widest text-slate-500">
+                      <th className="w-[18%] px-4 py-3 text-left text-[9.5px] font-black uppercase tracking-widest text-slate-500 dark:text-slate-300">
                         KEY
                       </th>
-                      <th className="w-[38%] px-2 py-3 text-left text-[9.5px] font-black uppercase tracking-widest text-slate-500">
+                      <th className="w-[38%] px-2 py-3 text-left text-[9.5px] font-black uppercase tracking-widest text-slate-500 dark:text-slate-300">
                         SUMMARY
                       </th>
-                      <th className="w-[12%] px-2 py-3 text-left text-[9.5px] font-black uppercase tracking-widest text-slate-500">
+                      <th className="w-[12%] px-2 py-3 text-left text-[9.5px] font-black uppercase tracking-widest text-slate-500 dark:text-slate-300">
                         PRIORITY
                       </th>
-                      <th className="w-[18%] px-2 py-3 text-left text-[9.5px] font-black uppercase tracking-widest text-slate-500">
+                      <th className="w-[18%] px-2 py-3 text-left text-[9.5px] font-black uppercase tracking-widest text-slate-500 dark:text-slate-300">
                         ASSIGNEE &amp; SP
                       </th>
-                      <th className="w-[14%] px-4 py-3 text-right text-[9.5px] font-black uppercase tracking-widest text-slate-500">
+                      <th className="w-[14%] px-4 py-3 text-right text-[9.5px] font-black uppercase tracking-widest text-slate-500 dark:text-slate-300">
                         ACTION
                       </th>
                     </tr>
@@ -1371,9 +1339,9 @@ export const SprintsAnalysis: React.FC<SprintsAnalysisProps> = ({
                             </a>
                             <div>
                               <span className={`text-[8.5px] font-black tracking-widest uppercase px-1.5 py-0.2 border border-opacity-70 rounded-full ${
-                                proj === "HOPE"
+                                proj === "PT"
                                   ? "bg-purple-50 border-purple-250 text-purple-600 dark:bg-purple-950/20 dark:border-purple-900/35 dark:text-purple-400"
-                                  : proj === "CIP"
+                                  : proj === "PT"
                                     ? "bg-amber-50 border-amber-250 text-amber-600 dark:bg-amber-950/20 dark:border-amber-900/35 dark:text-amber-400"
                                     : "bg-blue-50 border-blue-250 text-blue-600 dark:bg-blue-950/20 dark:border-blue-900/35 dark:text-blue-400"
                               }`}>
@@ -1402,19 +1370,19 @@ export const SprintsAnalysis: React.FC<SprintsAnalysisProps> = ({
                           </td>
 
                           <td className="px-2 py-3.5 align-top">
-                            <span className="text-[10px] font-bold text-slate-500 uppercase tracking-wider">
+                            <span className="text-[10px] font-bold text-slate-500 uppercase tracking-wider dark:text-slate-300">
                               {issue.fields.priority?.name || "Medium"}
                             </span>
                           </td>
 
                           <td className="px-2 py-3.5 align-top space-y-1 text-xs">
                             <div className="flex items-center gap-1.5 text-slate-700 dark:text-slate-350">
-                              <User size={10} className="text-slate-400" />
+                              <User size={10} className="text-slate-400 dark:text-slate-300" />
                               <span className="font-semibold line-clamp-1">
                                 {issue.fields.assignee?.displayName || "Unassigned"}
                               </span>
                             </div>
-                            <div className="text-[10px] text-slate-400 font-bold">
+                            <div className="text-[10px] text-slate-400 font-bold dark:text-slate-300">
                               {pts > 0 ? (
                                 <span className="bg-emerald-50 text-emerald-700 dark:bg-emerald-950/20 dark:text-emerald-400 px-1.5 py-0.2 rounded">
                                   {pts} SP
@@ -1468,7 +1436,7 @@ export const SprintsAnalysis: React.FC<SprintsAnalysisProps> = ({
             }
           }
           updateFeedback={(updates) => updateFeedbackForIssue(analyzingTicket.id, updates)}
-          isDarkTheme={false}
+          isDarkTheme={isDarkTheme}
           isOpen={true}
           onClose={() => setAnalyzingTicket(null)}
         />

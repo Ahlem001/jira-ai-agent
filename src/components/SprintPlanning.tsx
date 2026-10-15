@@ -78,11 +78,11 @@ const MultiSelectFilter = ({
 
   return (
     <div className="flex flex-col gap-1 relative" ref={containerRef}>
-      <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest pl-1">{label}</label>
+      <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest pl-1 dark:text-slate-300">{label}</label>
       <button 
         onClick={() => setIsOpen(!isOpen)}
         className={cn(
-          "bg-slate-50 border border-slate-200 rounded-lg px-3 py-1.5 text-sm font-bold text-slate-700 outline-none flex items-center justify-between gap-2 min-w-[140px] hover:border-slate-300 transition-all",
+          "bg-slate-50 border border-slate-200 rounded-lg px-3 py-1.5 text-sm font-bold text-slate-700 outline-none flex items-center justify-between gap-2 min-w-[140px] hover:border-slate-300 transition-all dark:bg-slate-900 dark:border-slate-700 dark:text-slate-200",
           selected.length > 0 && "border-blue-400 ring-2 ring-blue-50 bg-blue-50/20"
         )}
       >
@@ -91,7 +91,7 @@ const MultiSelectFilter = ({
            selected.length === 1 ? selected[0] : 
            `${selected.length} Selected`}
         </span>
-        <ChevronDown size={14} className={cn("transition-transform text-slate-400", isOpen && "rotate-180")} />
+        <ChevronDown size={14} className={cn("transition-transform text-slate-400 dark:text-slate-300", isOpen && "rotate-180")} />
       </button>
 
       <AnimatePresence>
@@ -101,12 +101,12 @@ const MultiSelectFilter = ({
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: 10, scale: 0.95 }}
             className={cn(
-              "absolute top-full mt-2 w-56 bg-white rounded-xl shadow-2xl border border-slate-200 z-[1200] overflow-hidden",
+              "absolute top-full mt-2 w-56 bg-white rounded-xl shadow-2xl border border-slate-200 z-[1200] overflow-hidden dark:bg-slate-900 dark:border-slate-700",
               align === 'right' ? 'right-0' : 'left-0'
             )}
           >
-            <div className="p-2 border-b border-slate-100 flex justify-between items-center bg-slate-50/50">
-               <span className="text-[10px] font-black text-slate-400 uppercase tracking-widest pl-2">Options</span>
+            <div className="p-2 border-b border-slate-100 flex justify-between items-center bg-slate-50/50 dark:border-slate-800">
+               <span className="text-[10px] font-black text-slate-400 uppercase tracking-widest pl-2 dark:text-slate-300">Options</span>
                <button 
                 onClick={() => onChange([])}
                 className="text-[10px] font-bold text-blue-600 hover:text-blue-700 px-2 py-0.5 rounded-lg hover:bg-white transition-colors"
@@ -156,7 +156,7 @@ const FeedbackModal = ({
   const addNote = () => {
     if (!newNote.trim()) return;
 
-    let currentUsername = "yriahi";
+    let currentUsername = "ahleeemdabbous3";
     try {
       const saved = localStorage.getItem("jira_config");
       if (saved) {
@@ -202,19 +202,19 @@ const FeedbackModal = ({
         initial={{ opacity: 0, scale: 0.95 }}
         animate={{ opacity: 1, scale: 1 }}
         exit={{ opacity: 0, scale: 0.95 }}
-        className="bg-white rounded-2xl shadow-2xl w-full max-w-lg border border-slate-200 overflow-hidden flex flex-col max-h-[80vh]"
+        className="bg-white rounded-2xl shadow-2xl w-full max-w-lg border border-slate-200 overflow-hidden flex flex-col max-h-[80vh] dark:bg-slate-900 dark:border-slate-700"
       >
-        <div className="p-6 border-b border-slate-100 flex items-center justify-between bg-slate-50/50">
+        <div className="p-6 border-b border-slate-100 flex items-center justify-between bg-slate-50/50 dark:border-slate-800">
           <div>
             <div className="flex items-center gap-2 mb-1">
               <span className="text-[10px] font-mono font-bold text-blue-600 bg-blue-50 px-2 py-0.5 rounded italic">
                 {issue.key}
               </span>
-              <h3 className="text-sm font-bold text-slate-800">Feedback</h3>
+              <h3 className="text-sm font-bold text-slate-800 dark:text-slate-100">Feedback</h3>
             </div>
-            <p className="text-xs text-slate-500 font-medium line-clamp-1">{issue.fields.summary}</p>
+            <p className="text-xs text-slate-500 font-medium line-clamp-1 dark:text-slate-300">{issue.fields.summary}</p>
           </div>
-          <button onClick={onClose} className="p-2 hover:bg-white rounded-xl transition-colors text-slate-400 hover:text-slate-600">
+          <button onClick={onClose} className="p-2 hover:bg-white rounded-xl transition-colors text-slate-400 hover:text-slate-600 dark:text-slate-300">
             <X size={20} />
           </button>
         </div>
@@ -230,26 +230,26 @@ const FeedbackModal = ({
                 onClick={toggleBlocked}
               >
                 <div className={cn(
-                  "absolute top-1 w-3 h-3 bg-white rounded-full transition-all",
+                  "absolute top-1 w-3 h-3 bg-white rounded-full transition-all dark:bg-slate-900",
                   feedback?.isBlocked ? "left-6" : "left-1"
                 )} />
               </div>
-              <span className="text-sm font-bold text-slate-700">Blocked</span>
+              <span className="text-sm font-bold text-slate-700 dark:text-slate-200">Blocked</span>
             </label>
           </div>
 
           <div className="space-y-4 mb-6">
-            <h4 className="text-[10px] font-black text-slate-400 uppercase tracking-widest">Previous Notes</h4>
+            <h4 className="text-[10px] font-black text-slate-400 uppercase tracking-widest dark:text-slate-300">Previous Notes</h4>
             {feedback?.notes && feedback.notes.length > 0 ? (
               <div className="space-y-3">
                 {feedback.notes.map((note) => (
-                  <div key={note.id} className="bg-slate-50 border border-slate-100 rounded-xl p-3 relative group">
-                    <p className="text-xs text-slate-700 leading-relaxed pr-6">{note.text}</p>
-                    <div className="mt-2 flex items-center justify-between text-[10px] font-bold text-slate-400">
+                  <div key={note.id} className="bg-slate-50 border border-slate-100 rounded-xl p-3 relative group dark:bg-slate-900 dark:border-slate-800">
+                    <p className="text-xs text-slate-700 leading-relaxed pr-6 dark:text-slate-200">{note.text}</p>
+                    <div className="mt-2 flex items-center justify-between text-[10px] font-bold text-slate-400 dark:text-slate-300">
                       <span>{note.date}{note.username && ` • By ${note.username}`}</span>
                       <button 
                         onClick={() => removeNote(note.id)}
-                        className="opacity-0 group-hover:opacity-100 transition-opacity text-slate-400 hover:text-red-500"
+                        className="opacity-0 group-hover:opacity-100 transition-opacity text-slate-400 hover:text-red-500 dark:text-slate-300"
                       >
                         <Trash2 size={12} />
                       </button>
@@ -258,20 +258,20 @@ const FeedbackModal = ({
                 ))}
               </div>
             ) : (
-              <div className="text-center py-6 border-2 border-dashed border-slate-100 rounded-2xl">
-                <p className="text-xs text-slate-400 font-medium">No feedback notes yet</p>
+              <div className="text-center py-6 border-2 border-dashed border-slate-100 rounded-2xl dark:border-slate-800">
+                <p className="text-xs text-slate-400 font-medium dark:text-slate-300">No feedback notes yet</p>
               </div>
             )}
           </div>
         </div>
 
-        <div className="p-6 border-t border-slate-100 bg-slate-50/50">
+        <div className="p-6 border-t border-slate-100 bg-slate-50/50 dark:border-slate-800">
           <div className="flex gap-2">
             <textarea 
               value={newNote}
               onChange={(e) => setNewNote(e.target.value)}
               placeholder="Add a new note..."
-              className="flex-1 bg-white border border-slate-200 rounded-xl px-4 py-2 text-sm outline-none focus:ring-2 focus:ring-blue-100 transition-all resize-none h-20"
+              className="flex-1 bg-white border border-slate-200 rounded-xl px-4 py-2 text-sm outline-none focus:ring-2 focus:ring-blue-100 transition-all resize-none h-20 dark:bg-slate-900 dark:border-slate-700"
             />
             <button 
               onClick={addNote}
@@ -320,9 +320,11 @@ const TicketCard = ({
 
   const getStatusColor = (status: string) => {
     const s = status.toLowerCase();
-    if (s.includes('done') || s.includes('resolved') || s.includes('closed')) return 'bg-emerald-100 text-emerald-700 border-emerald-200';
-    if (s.includes('progress') || s.includes('testing') || s.includes('development')) return 'bg-blue-100 text-blue-700 border-blue-200';
-    return 'bg-slate-100 text-slate-600 border-slate-200';
+    if (s.includes('done') || s.includes('resolved') || s.includes('closed') || s.includes('terminé'))
+      return 'bg-emerald-100 text-emerald-700 border-emerald-200 dark:bg-emerald-950/50 dark:text-emerald-300 dark:border-emerald-800';
+    if (s.includes('progress') || s.includes('testing') || s.includes('development') || s.includes('cours') || s.includes('revue'))
+      return 'bg-blue-100 text-blue-700 border-blue-200 dark:bg-blue-950/50 dark:text-blue-300 dark:border-blue-800';
+    return 'bg-slate-100 text-slate-700 border-slate-200 dark:bg-slate-800 dark:text-slate-200 dark:border-slate-600';
   };
 
   const estimate = issue.fields.customfield_10508 || issue.fields.customfield_10016 || issue.fields.customfield_10008 || issue.fields.customfield_10106 || '-';
@@ -334,8 +336,8 @@ const TicketCard = ({
       onClick={onClick}
       onContextMenu={(e) => onContextMenu(e, issue)}
       className={cn(
-        "bg-white border text-left p-3 shadow-sm hover:shadow-md transition-all group relative cursor-pointer",
-        isSelected ? "ring-2 ring-blue-500 border-blue-500 bg-blue-50/10" : "border-slate-200 rounded-lg",
+        "bg-white border text-left p-3 shadow-sm hover:shadow-md transition-all group relative cursor-pointer dark:bg-slate-900",
+        isSelected ? "ring-2 ring-blue-500 border-blue-500 bg-blue-50/10" : "border-slate-200 rounded-lg dark:border-slate-700",
         !isSelected && "rounded-lg",
         feedback?.isBlocked && "border-l-4 border-l-red-500"
       )}
@@ -365,7 +367,7 @@ const TicketCard = ({
       </div>
 
       <div className="mb-3">
-        <p className="text-xs font-medium text-slate-700 leading-snug line-clamp-2 hover:text-blue-600 transition-colors">
+        <p className="text-xs font-medium text-slate-700 leading-snug line-clamp-2 hover:text-blue-600 transition-colors dark:text-slate-200">
           {issue.fields.summary}
         </p>
       </div>
@@ -385,26 +387,26 @@ const TicketCard = ({
            }}
            className="ml-auto p-1 hover:bg-slate-100 rounded-md transition-colors"
          >
-           <MessageSquare size={12} className="text-slate-400" />
+           <MessageSquare size={12} className="text-slate-400 dark:text-slate-300" />
          </button>
       </div>
 
-      <div className="flex items-center justify-between mt-auto pt-2 border-t border-slate-50">
+      <div className="flex items-center justify-between mt-auto pt-2 border-t border-slate-100 dark:border-slate-800">
         <div className="flex items-center gap-3">
-          <div className="flex items-center gap-1 text-slate-500" title="Assignee">
+          <div className="flex items-center gap-1 text-slate-600 dark:text-slate-300" title="Assignee">
             {issue.fields.assignee?.avatarUrls?.['16x16'] ? (
               <img src={issue.fields.assignee.avatarUrls['16x16']} alt="" className="w-3 h-3 rounded-full" />
             ) : (
-              <Users size={12} />
+              <Users size={12} className="text-slate-500 dark:text-slate-400" />
             )}
-            <span className="text-[10px] font-medium truncate max-w-[80px]">
+            <span className="text-[10px] font-medium truncate max-w-[80px] text-slate-700 dark:text-slate-200">
               {issue.fields.assignee?.displayName || 'Unassigned'}
             </span>
           </div>
           {!isBacklog && (
-            <div className="flex items-center gap-1 text-slate-500" title="Estimation">
-              <Clock size={12} />
-              <span className="text-[10px] font-bold">{estimate}</span>
+            <div className="flex items-center gap-1 text-slate-600 dark:text-slate-300" title="Estimation">
+              <Clock size={12} className="text-slate-500 dark:text-slate-400" />
+              <span className="text-[10px] font-bold text-slate-700 dark:text-slate-200">{estimate}</span>
             </div>
           )}
         </div>
@@ -416,7 +418,7 @@ const TicketCard = ({
           </div>
         )}
 
-        <div className="text-[9px] font-bold text-slate-400">
+        <div className="text-[9px] font-bold text-slate-600 dark:text-slate-300">
           {issue.fields.issuetype?.name}
         </div>
       </div>
@@ -602,33 +604,33 @@ export const SprintPlanning: React.FC<SprintPlanningProps> = ({
 
   return (
     <div className="flex flex-col h-full gap-6">
-      <header className="flex flex-col md:flex-row md:items-center justify-between gap-4 bg-white p-6 rounded-2xl border border-slate-200 shadow-sm">
+      <header className="flex flex-col md:flex-row md:items-center justify-between gap-4 bg-white p-6 rounded-2xl border border-slate-200 shadow-sm dark:bg-slate-900 dark:border-slate-700">
         <div>
-          <h1 className="text-2xl font-black text-slate-800 tracking-tight">Sprint Planning</h1>
-          <p className="text-sm text-slate-500 font-medium">Coordinate your next sprint by dragging tickets from the backlog.</p>
+          <h1 className="text-2xl font-black text-slate-800 tracking-tight dark:text-slate-100">Sprint Planning</h1>
+          <p className="text-sm text-slate-500 font-medium dark:text-slate-300">Coordinate your next sprint by dragging tickets from the backlog.</p>
         </div>
         
         <div className="flex items-center gap-3">
           <div className="flex flex-col gap-1">
-            <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest pl-1">Target Sprint</label>
+            <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest pl-1 dark:text-slate-300">Target Sprint</label>
             <select 
               value={selectedSprint?.id || ""}
               onChange={(e) => {
                 const s = uniqueSprints.find(sp => sp.id === Number(e.target.value));
                 setSelectedSprint(s || null);
               }}
-              className="bg-slate-50 border border-slate-200 rounded-lg px-3 py-1.5 text-sm font-bold text-slate-700 outline-none focus:ring-2 focus:ring-blue-100 transition-all"
+              className="bg-slate-50 border border-slate-200 rounded-lg px-3 py-1.5 text-sm font-bold text-slate-700 outline-none focus:ring-2 focus:ring-blue-100 transition-all dark:bg-slate-900 dark:border-slate-700 dark:text-slate-200"
             >
               <option value="">Select Sprint...</option>
               {uniqueSprints.map(s => <option key={s.id} value={s.id}>{s.name}</option>)}
             </select>
           </div>
           <div className="flex flex-col gap-1">
-            <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest pl-1">Component Focus</label>
+            <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest pl-1 dark:text-slate-300">Component Focus</label>
             <select 
               value={selectedComp}
               onChange={(e) => setSelectedComp(e.target.value)}
-              className="bg-slate-50 border border-slate-200 rounded-lg px-3 py-1.5 text-sm font-bold text-slate-700 outline-none focus:ring-2 focus:ring-blue-100 transition-all"
+              className="bg-slate-50 border border-slate-200 rounded-lg px-3 py-1.5 text-sm font-bold text-slate-700 outline-none focus:ring-2 focus:ring-blue-100 transition-all dark:bg-slate-900 dark:border-slate-700 dark:text-slate-200"
             >
               <option value="All">All Components</option>
               {components.map(c => <option key={c} value={c}>{c}</option>)}
@@ -640,15 +642,15 @@ export const SprintPlanning: React.FC<SprintPlanningProps> = ({
       <DragDropContext onDragEnd={onDragEnd}>
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 flex-1 min-h-0">
           {/* Left Side: Sprint Scope */}
-          <div className="flex flex-col bg-slate-50/50 rounded-2xl border border-dashed border-slate-300 p-4 min-h-[500px]">
+          <div className="flex flex-col bg-slate-100/80 dark:bg-slate-900/80 rounded-2xl border border-slate-200 dark:border-slate-700 p-4 min-h-[500px]">
              <div className="flex flex-col mb-4 px-2 gap-3">
                 <div className="flex items-center justify-between">
                   <div className="flex items-center gap-2">
                     <div className="w-2 h-2 rounded-full bg-blue-500" />
-                    <h2 className="text-sm font-black text-slate-700 uppercase tracking-wider">Sprint Scope</h2>
-                    <span className="text-[10px] font-bold bg-blue-100 text-blue-600 px-2 py-0.5 rounded-full">{sprintIssues.length}</span>
+                    <h2 className="text-sm font-black text-slate-800 dark:text-slate-100 uppercase tracking-wider">Sprint Scope</h2>
+                    <span className="text-[10px] font-bold bg-blue-100 text-blue-700 dark:bg-blue-950 dark:text-blue-300 px-2 py-0.5 rounded-full">{sprintIssues.length}</span>
                   </div>
-                  <div className="text-[10px] font-bold text-slate-400 uppercase tracking-widest">
+                  <div className="text-[10px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-widest">
                     {!selectedSprint ? 'Select a sprint to plan' : selectedSprint.name}
                   </div>
                 </div>
@@ -657,7 +659,7 @@ export const SprintPlanning: React.FC<SprintPlanningProps> = ({
                   <div className="flex flex-col gap-2">
                     <div className="flex items-center justify-between">
                       <div className="flex items-center gap-2">
-                        <span className="text-[10px] font-black text-slate-400 uppercase tracking-widest">Sprint Team</span>
+                        <span className="text-[10px] font-black text-slate-400 uppercase tracking-widest dark:text-slate-300">Sprint Team</span>
                         {selectedAssignees.length > 0 && (
                           <button 
                             onClick={() => setSelectedAssignees([])}
@@ -696,8 +698,8 @@ export const SprintPlanning: React.FC<SprintPlanningProps> = ({
                            className={cn(
                              "flex items-center gap-2 px-2 py-1 rounded-full border transition-all truncate max-w-[150px]",
                              selectedAssignees.includes(assignee.displayName) 
-                               ? "bg-blue-600 border-blue-600 text-white shadow-md shadow-blue-100" 
-                               : "bg-white border-slate-200 text-slate-600 hover:border-blue-400 hover:text-blue-600",
+                               ? "bg-blue-600 border-blue-600 text-white shadow-md shadow-blue-500/20" 
+                               : "bg-white dark:bg-slate-800 border-slate-200 dark:border-slate-600 text-slate-700 dark:text-slate-200 hover:border-blue-400 hover:text-blue-600",
                              selectedTicketId && "ring-2 ring-blue-400 animate-pulse border-blue-400"
                            )}
                            title={selectedTicketId ? `Assign to ${assignee.displayName}` : `Filter by ${assignee.displayName}`}
@@ -711,7 +713,7 @@ export const SprintPlanning: React.FC<SprintPlanningProps> = ({
                          </button>
                        ))}
                        {sprintAssignees.length === 0 && (
-                         <span className="text-[10px] italic text-slate-400">No assignees in this sprint focus</span>
+                         <span className="text-[10px] italic text-slate-400 dark:text-slate-300">No assignees in this sprint focus</span>
                        )}
                     </div>
                   </div>
@@ -761,7 +763,7 @@ export const SprintPlanning: React.FC<SprintPlanningProps> = ({
                     })}
                     {provided.placeholder}
                     {sprintIssues.length === 0 && !snapshot.isDraggingOver && (
-                      <div className="h-full flex flex-col items-center justify-center text-slate-400 gap-2 opacity-60">
+                      <div className="h-full flex flex-col items-center justify-center text-slate-400 gap-2 opacity-60 dark:text-slate-300">
                         <Filter size={32} strokeWidth={1.5} />
                         <p className="text-xs font-medium text-center">Drag items here to add to sprint</p>
                       </div>
@@ -772,21 +774,21 @@ export const SprintPlanning: React.FC<SprintPlanningProps> = ({
           </div>
 
           {/* Right Side: Backlog */}
-          <div className="flex flex-col bg-white rounded-2xl border border-slate-200 p-4 shadow-sm min-h-[500px]">
+          <div className="flex flex-col bg-white rounded-2xl border border-slate-200 p-4 shadow-sm min-h-[500px] dark:bg-slate-900 dark:border-slate-700">
              <div className="flex items-center justify-between mb-4 px-2">
                 <div className="flex items-center gap-2">
                   <div className="w-2 h-2 rounded-full bg-slate-400" />
-                  <h2 className="text-sm font-black text-slate-700 uppercase tracking-wider">Backlog</h2>
-                  <span className="text-[10px] font-bold bg-slate-100 text-slate-600 px-2 py-0.5 rounded-full">{backlogIssues.length}</span>
+                  <h2 className="text-sm font-black text-slate-700 uppercase tracking-wider dark:text-slate-200">Backlog</h2>
+                  <span className="text-[10px] font-bold bg-slate-200 text-slate-700 dark:bg-slate-800 dark:text-slate-200 px-2 py-0.5 rounded-full">{backlogIssues.length}</span>
                 </div>
                 <div className="relative">
-                  <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400" size={12} />
+                  <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400 dark:text-slate-300" size={12} />
                   <input 
                     type="text" 
                     placeholder="Search backlog..."
                     value={searchQuery}
                     onChange={(e) => setSearchQuery(e.target.value)}
-                    className="pl-8 pr-3 py-1.5 text-[10px] font-bold bg-slate-50 border border-slate-100 rounded-lg outline-none focus:border-blue-400 transition-all w-[180px]"
+                    className="pl-8 pr-3 py-1.5 text-[10px] font-bold bg-slate-50 border border-slate-100 rounded-lg outline-none focus:border-blue-400 transition-all w-[180px] dark:bg-slate-900 dark:border-slate-800"
                   />
                 </div>
              </div>
@@ -798,7 +800,7 @@ export const SprintPlanning: React.FC<SprintPlanningProps> = ({
                     ref={provided.innerRef}
                     className={cn(
                       "flex-1 overflow-y-auto pr-2 custom-scrollbar space-y-3 rounded-xl transition-colors",
-                      snapshot.isDraggingOver ? "bg-slate-50 ring-2 ring-slate-100 ring-inset" : ""
+                      snapshot.isDraggingOver ? "bg-slate-50 ring-2 ring-slate-100 ring-inset dark:bg-slate-900" : ""
                     )}
                   >
                     {filteredBacklog.map((issue, index) => {
@@ -834,7 +836,7 @@ export const SprintPlanning: React.FC<SprintPlanningProps> = ({
                     })}
                     {provided.placeholder}
                     {filteredBacklog.length === 0 && !snapshot.isDraggingOver && (
-                      <div className="h-full flex flex-col items-center justify-center text-slate-400 gap-2 opacity-60">
+                      <div className="h-full flex flex-col items-center justify-center text-slate-400 gap-2 opacity-60 dark:text-slate-300">
                         <Search size={32} strokeWidth={1.5} />
                         <p className="text-xs font-medium text-center">No backlog items found</p>
                       </div>
@@ -874,11 +876,11 @@ export const SprintPlanning: React.FC<SprintPlanningProps> = ({
               left: Math.min(contextMenu.x, window.innerWidth - 200),
               zIndex: 2000 
             }}
-            className="bg-white rounded-xl shadow-[0_10px_40px_rgba(0,0,0,0.2)] border border-slate-200 overflow-hidden py-2 min-w-[200px]"
+            className="bg-white rounded-xl shadow-[0_10px_40px_rgba(0,0,0,0.2)] border border-slate-200 overflow-hidden py-2 min-w-[200px] dark:bg-slate-900 dark:border-slate-700"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="px-4 py-2 border-b border-slate-50 mb-1">
-              <p className="text-[9px] font-black text-slate-400 uppercase tracking-widest leading-none">Move to Sprint</p>
+              <p className="text-[9px] font-black text-slate-400 uppercase tracking-widest leading-none dark:text-slate-300">Move to Sprint</p>
             </div>
             
             <div className="max-h-[250px] overflow-y-auto custom-scrollbar">
@@ -890,10 +892,10 @@ export const SprintPlanning: React.FC<SprintPlanningProps> = ({
                 className="w-full text-left px-4 py-2 hover:bg-slate-50 transition-colors flex items-center gap-3 group"
               >
                 <div className="w-1.5 h-1.5 rounded-full bg-slate-300" />
-                <span className="text-xs font-bold text-slate-600 group-hover:text-blue-600">Backlog (Unplanned)</span>
+                <span className="text-xs font-bold text-slate-600 group-hover:text-blue-600 dark:text-slate-300">Backlog (Unplanned)</span>
               </button>
               
-              <div className="h-px bg-slate-50 my-1 mx-2" />
+              <div className="h-px bg-slate-50 my-1 mx-2 dark:bg-slate-900" />
               
               {uniqueSprints.map(sprint => (
                 <button
@@ -906,7 +908,7 @@ export const SprintPlanning: React.FC<SprintPlanningProps> = ({
                 >
                   <div className="flex items-center gap-3">
                     <div className="w-1.5 h-1.5 rounded-full bg-blue-500 opacity-40" />
-                    <span className="text-xs font-medium text-slate-700 group-hover:text-blue-700">{sprint.name}</span>
+                    <span className="text-xs font-medium text-slate-700 group-hover:text-blue-700 dark:text-slate-200">{sprint.name}</span>
                   </div>
                   {getIssueSprints(allIssues.find(i => i.id === contextMenu.issueId)!).some(s => s.id === sprint.id) && (
                     <div className="w-1.5 h-1.5 rounded-full bg-emerald-500" title="Currently in this sprint" />

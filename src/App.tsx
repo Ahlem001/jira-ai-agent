@@ -36,6 +36,8 @@ import {
   BellOff,
   BellRing,
   MessageCircle,
+  User,
+  Send,
 } from "lucide-react";
 import { motion, AnimatePresence } from "motion/react";
 import { GoogleGenAI } from "@google/genai";
@@ -49,6 +51,9 @@ import {
   moveIssueToBacklog,
   addIssueComment,
 } from "./lib/jira";
+import QwenAnalysis from "./components/QwenAnalysis";
+import ChatBubble from "./components/ChatBubble";
+import ChatAssistant from "./components/ChatAssistant";
 import { SprintPlanning } from "./components/SprintPlanning";
 import { TicketAnalysis, StickyIssueCard } from "./components/TicketAnalysis";
 import { PiPlanningAnalysis } from "./components/PiPlanningAnalysis";
@@ -129,11 +134,13 @@ interface IssueRowProps {
     actionPlanLastSaved?: string;
     timezone?: string;
     history?: any[];
+    actionStatus?: string;
   };
   updateFeedback: (updates: any) => void;
   jiraUrl: string;
   q2Labels: string[];
   onMoveBacklog: (id: string, comment: string) => void;
+  isDarkTheme?: boolean;
 }
 
 const IssueExplorerRow: React.FC<IssueRowProps> = ({
@@ -143,6 +150,7 @@ const IssueExplorerRow: React.FC<IssueRowProps> = ({
   jiraUrl,
   q2Labels,
   onMoveBacklog,
+  isDarkTheme = true,
 }) => {
   const [newNote, setNewNote] = useState("");
   const [isExpandingBacklog, setIsExpandingBacklog] = useState(false);
@@ -152,8 +160,8 @@ const IssueExplorerRow: React.FC<IssueRowProps> = ({
   const addNote = () => {
     if (!newNote.trim()) return;
 
-    let currentUsername = "yriahi";
-    try {
+  let currentUsername = "ahleeemdabbous3";    
+  try {
       const saved = localStorage.getItem("jira_config");
       if (saved) {
         const parsed = JSON.parse(saved);
@@ -182,289 +190,290 @@ const IssueExplorerRow: React.FC<IssueRowProps> = ({
   const matchingLabels =
     issue.fields.labels?.filter((l) => q2Labels.includes(l)) || [];
 
+  const daysIdleBadge = (() => {
+    const now = new Date();
+    const updatedDate = new Date(issue.fields.updated);
+    const daysIdle = Math.floor(
+      (now.getTime() - updatedDate.getTime()) / (1000 * 60 * 60 * 24),
+    );
+    const statusChanges = (issue.changelog?.histories || [])
+      .filter((h) => h.items.some((item) => item.field === "status"))
+      .sort(
+        (a, b) =>
+          new Date(b.created).getTime() - new Date(a.created).getTime(),
+      );
+    const lastStatusChange =
+      statusChanges.length > 0 ? new Date(statusChanges[0].created) : null;
+    const daysSinceStatusChange = lastStatusChange
+      ? Math.floor(
+          (now.getTime() - lastStatusChange.getTime()) / (1000 * 60 * 60 * 24),
+        )
+      : daysIdle;
+    const finalDaysIdle = Math.max(daysIdle, daysSinceStatusChange);
+    if (issue.fields.status?.statusCategory?.name === "Done") return null;
+    return finalDaysIdle;
+  })();
+
+  const estimate =
+    issue.fields.customfield_10508 ||
+    issue.fields.customfield_10016 ||
+    issue.fields.customfield_10008 ||
+    issue.fields.customfield_10106 ||
+    "-";
+
+  const hasAnalysis =
+    feedback.rootCause ||
+    (feedback.history && feedback.history.length > 0);
+
   return (
     <>
-      <tr
-        key={issue.id}
+      <div
         className={cn(
-          "hover:bg-slate-55 transition-colors group border-b border-slate-50",
-          feedback.isBlocked && "bg-red-50/40 hover:bg-red-50/60",
+          "rounded-2xl border bg-white p-4 shadow-sm transition-all hover:shadow-md dark:bg-slate-900",
+          feedback.isBlocked
+            ? "border-rose-300 dark:border-rose-800/60 ring-1 ring-rose-100 dark:ring-rose-900/40"
+            : "border-slate-200 dark:border-slate-700",
         )}
       >
-      <td className="px-4 py-5 font-mono text-sm text-blue-600 font-bold border-b border-slate-50">
-        <a
-          href={getJiraLink(jiraUrl, issue.key)}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="hover:underline"
-        >
-          {issue.key}
-        </a>
-      </td>
-      <td className="px-4 py-5 text-sm font-medium text-slate-700 max-w-[300px] border-b border-slate-50">
-        <div className="flex flex-col gap-1">
-          <p className="line-clamp-2 group-hover:line-clamp-none transition-all">
-            {issue.fields.summary}
-          </p>
-          {matchingLabels.length > 0 && (
-            <div className="flex flex-wrap gap-1 mt-1">
-              {matchingLabels.map((label, idx) => (
-                <span
-                  key={`${issue.id}-label-${label}-${idx}`}
-                  className="px-1.5 py-0.5 rounded bg-orange-100 text-orange-700 text-[9px] font-black uppercase border border-orange-200"
-                >
-                  {label}
+        <div className="flex flex-col gap-4 lg:flex-row lg:items-start">
+          <div className="min-w-0 flex-1 space-y-3">
+            <div className="flex flex-wrap items-center gap-2">
+              <a
+                href={getJiraLink(jiraUrl, issue.key)}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="font-mono text-sm font-black text-blue-600 hover:underline dark:text-blue-400"
+              >
+                {issue.key}
+              </a>
+              <span
+                className={cn(
+                  "rounded-full px-2.5 py-1 text-[10px] font-black uppercase tracking-tight",
+                  issue.fields.status?.statusCategory?.name === "Done"
+                    ? "bg-emerald-100 text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-300"
+                    : issue.fields.status?.statusCategory?.name === "In Progress"
+                      ? "bg-blue-100 text-blue-700 dark:bg-blue-950/50 dark:text-blue-300"
+                      : "bg-slate-100 text-slate-800 dark:bg-slate-800 dark:text-slate-200",
+                )}
+              >
+                {issue.fields.status?.name}
+              </span>
+              <span
+                className={cn(
+                  "rounded-lg px-2 py-0.5 text-[10px] font-bold",
+                  issue.fields.priority?.name === "Blocker" ||
+                    issue.fields.priority?.name === "Critical" ||
+                    issue.fields.priority?.name === "Highest"
+                    ? "bg-rose-100 text-rose-700 dark:bg-rose-950/50 dark:text-rose-300"
+                    : "bg-slate-100 text-slate-800 dark:bg-slate-800 dark:text-slate-200",
+                )}
+              >
+                {issue.fields.priority?.name || "—"}
+              </span>
+              {feedback.isBlocked && (
+                <span className="rounded-lg bg-rose-600 px-2 py-0.5 text-[9px] font-black uppercase tracking-wider text-white">
+                  Blocked
                 </span>
-              ))}
+              )}
             </div>
-          )}
-        </div>
-      </td>
-      <td className="px-4 py-5 border-b border-slate-50">
-        <span
-          className={cn(
-            "px-2.5 py-1 rounded-full text-[10px] font-black uppercase tracking-tight",
-            issue.fields.status?.statusCategory?.name === "Done"
-              ? "bg-emerald-100 text-emerald-700"
-              : issue.fields.status?.statusCategory?.name === "In Progress"
-                ? "bg-blue-100 text-blue-700"
-                : "bg-slate-100 text-slate-600",
-          )}
-        >
-          {issue.fields.status?.name}
-        </span>
-      </td>
-      <td className="px-4 py-5 border-b border-slate-50">
-        <div className="flex items-center gap-1.5 text-[11px] font-medium text-slate-600">
-          <Clock size={10} className="text-slate-400" />
-          {getRelativeTime(issue.fields.updated)}
-        </div>
-      </td>
-      <td className="px-4 py-5 border-b border-slate-50">
-        {(() => {
-          const now = new Date();
-          const updatedDate = new Date(issue.fields.updated);
-          const daysIdle = Math.floor(
-            (now.getTime() - updatedDate.getTime()) / (1000 * 60 * 60 * 24),
-          );
 
-          const statusChanges = (issue.changelog?.histories || [])
-            .filter((h) => h.items.some((item) => item.field === "status"))
-            .sort(
-              (a, b) =>
-                new Date(b.created).getTime() - new Date(a.created).getTime(),
-            );
+            <p className="text-sm font-semibold leading-snug text-slate-900 dark:text-slate-100">
+              {issue.fields.summary}
+            </p>
 
-          const lastStatusChange =
-            statusChanges.length > 0
-              ? new Date(statusChanges[0].created)
-              : null;
-          const daysSinceStatusChange = lastStatusChange
-            ? Math.floor(
-                (now.getTime() - lastStatusChange.getTime()) /
-                  (1000 * 60 * 60 * 24),
-              )
-            : daysIdle;
-          const finalDaysIdle = Math.max(daysIdle, daysSinceStatusChange);
+            {matchingLabels.length > 0 && (
+              <div className="flex flex-wrap gap-1">
+                {matchingLabels.map((label, idx) => (
+                  <span
+                    key={`${issue.id}-label-${label}-${idx}`}
+                    className="rounded border border-orange-200 bg-orange-50 px-1.5 py-0.5 text-[9px] font-black uppercase text-orange-700 dark:border-orange-800 dark:bg-orange-950/40 dark:text-orange-300"
+                  >
+                    {label}
+                  </span>
+                ))}
+              </div>
+            )}
 
-          if (issue.fields.status?.statusCategory?.name === "Done") {
-            return (
-              <span className="text-[10px] font-bold text-slate-400 uppercase tracking-tight">
-                -
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-[11px] font-medium text-slate-700 dark:text-slate-300">
+              <span className="inline-flex items-center gap-1.5">
+                <User size={12} className="text-slate-500" />
+                {issue.fields.assignee?.displayName || "Unassigned"}
               </span>
-            );
-          }
-
-          return (
-            <span
-              className={cn(
-                "text-[10px] font-black px-2 py-0.5 rounded-full",
-                finalDaysIdle > 14
-                  ? "bg-red-100 text-red-600"
-                  : finalDaysIdle > 7
-                    ? "bg-orange-100 text-orange-600"
-                    : "bg-slate-100 text-slate-500",
-              )}
-            >
-              {finalDaysIdle}d
-            </span>
-          );
-        })()}
-      </td>
-      <td className="px-4 py-5 border-b border-slate-50">
-        <span
-          className={cn(
-            "text-[10px] font-bold px-2 py-0.5 rounded",
-            issue.fields.priority?.name === "Blocker" ||
-              issue.fields.priority?.name === "Critical"
-              ? "bg-red-100 text-red-600"
-              : "bg-slate-100 text-slate-500",
-          )}
-        >
-          {issue.fields.priority?.name}
-        </span>
-      </td>
-      <td className="px-4 py-5 border-b border-slate-50">
-        <span className="text-xs text-slate-600 font-medium whitespace-nowrap">
-          {issue.fields.assignee?.displayName || "Unassigned"}
-        </span>
-      </td>
-      <td className="px-4 py-5 text-right font-mono font-bold text-slate-600 border-b border-slate-50">
-        {issue.fields.customfield_10508 ||
-          issue.fields.customfield_10016 ||
-          issue.fields.customfield_10008 ||
-          issue.fields.customfield_10106 ||
-          "-"}
-      </td>
-      <td className="px-4 py-5 min-w-[300px] border-b border-slate-50">
-        <div className="space-y-3">
-          <div className="flex items-center justify-between gap-2 flex-wrap pb-1 border-b border-slate-100/50 dark:border-slate-800/10">
-            <label className="flex items-center gap-1.5 cursor-pointer select-none">
-              <input
-                type="checkbox"
-                checked={feedback.isBlocked}
-                onChange={(e) =>
-                  updateFeedback({ isBlocked: e.target.checked })
-                }
-                className="w-4 h-4 rounded text-red-500 focus:ring-red-400 border-slate-300"
-              />
-              <span className="text-[10px] font-black text-red-650 dark:text-red-400 uppercase tracking-widest">
-                Flag as Blocked
+              <span className="inline-flex items-center gap-1.5">
+                <Clock size={12} className="text-slate-500" />
+                {getRelativeTime(issue.fields.updated)}
               </span>
-            </label>
-            <button
-              onClick={() => setIsAnalysisExpanded(!isAnalysisExpanded)}
-              className={cn(
-                "flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-[10px] font-black uppercase tracking-wider border transition-all cursor-pointer shadow-sm ml-auto text-white",
-                (feedback.rootCause || (feedback.history && feedback.history.length > 0))
-                  ? "bg-indigo-600 hover:bg-indigo-700 border-indigo-700 dark:bg-indigo-600 dark:hover:bg-indigo-700 dark:border-indigo-700"
-                  : "bg-slate-600 hover:bg-slate-700 border-slate-700 dark:bg-slate-700 dark:hover:bg-slate-800 dark:border-slate-800"
-              )}
-            >
-              <ClipboardList size={11} className="text-white" />
-              <span>
-                {(feedback.rootCause || (feedback.history && feedback.history.length > 0)) ? "Root causes & Action plans ✨" : "Root causes & Action plans"}
+              <span className="font-mono font-bold text-slate-900 dark:text-slate-100">
+                SP {estimate}
               </span>
-              {feedback.actionStatus === "implemented" && (
-                <span className="w-2 h-2 rounded-full bg-emerald-400 border border-white" title="Action plan implemented & fixed!" />
+              {daysIdleBadge != null && (
+                <span
+                  className={cn(
+                    "rounded-full px-2 py-0.5 text-[10px] font-black",
+                    daysIdleBadge > 14
+                      ? "bg-rose-100 text-rose-700 dark:bg-rose-950/50 dark:text-rose-300"
+                      : daysIdleBadge > 7
+                        ? "bg-amber-100 text-amber-700 dark:bg-amber-950/50 dark:text-amber-300"
+                        : "bg-slate-100 text-slate-800 dark:bg-slate-800 dark:text-slate-200",
+                  )}
+                >
+                  Idle {daysIdleBadge}d
+                </span>
               )}
-              {feedback.actionStatus === "ongoing" && (
-                <span className="w-2 h-2 rounded-full bg-amber-400 border border-white animate-pulse" title="Action plan ongoing" />
-              )}
-              {feedback.actionStatus === "not_yet" && (
-                <span className="w-2 h-2 rounded-full bg-slate-300 border border-white" title="Action plan not yet started" />
-              )}
-            </button>
+            </div>
           </div>
 
-          <div className="space-y-1.5 max-h-[120px] overflow-y-auto pr-2">
-            {feedback.notes?.map((note: any) => (
-              <div
-                key={note.id}
-                className="bg-slate-50 border border-slate-100 p-2 rounded relative group/note"
+          <div className="w-full space-y-3 lg:w-[340px] lg:shrink-0">
+            <div className="flex flex-wrap items-center gap-2">
+              <label className="inline-flex cursor-pointer select-none items-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 px-2.5 py-1.5 dark:border-slate-700 dark:bg-slate-950">
+                <input
+                  type="checkbox"
+                  checked={feedback.isBlocked}
+                  onChange={(e) =>
+                    updateFeedback({ isBlocked: e.target.checked })
+                  }
+                  className="h-3.5 w-3.5 rounded border-slate-300 text-rose-500 focus:ring-rose-400 dark:border-slate-600"
+                />
+                <span className="text-[10px] font-black uppercase tracking-wider text-rose-600 dark:text-rose-400">
+                  Blocked
+                </span>
+              </label>
+              <button
+                onClick={() => setIsAnalysisExpanded(!isAnalysisExpanded)}
+                className={cn(
+                  "inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-[10px] font-black uppercase tracking-wider text-white shadow-sm transition",
+                  hasAnalysis
+                    ? "border-indigo-700 bg-indigo-600 hover:bg-indigo-500"
+                    : "border-slate-700 bg-slate-700 hover:bg-slate-600 dark:bg-slate-700",
+                )}
               >
-                <p className="text-[11px] text-slate-700 leading-tight pr-4">
-                  {note.text}
-                </p>
-                <div className="flex justify-between items-center mt-1">
-                  <span className="text-[8px] text-slate-400 uppercase font-bold tracking-wider">
-                    {note.date}{note.username && ` • By ${note.username}`}
-                  </span>
+                <ClipboardList size={11} />
+                {hasAnalysis ? "Analyse ✨" : "Analyse"}
+                {feedback.actionStatus === "implemented" && (
+                  <span
+                    className="h-2 w-2 rounded-full border border-white bg-emerald-400"
+                    title="Action plan implemented"
+                  />
+                )}
+                {feedback.actionStatus === "ongoing" && (
+                  <span
+                    className="h-2 w-2 animate-pulse rounded-full border border-white bg-amber-400"
+                    title="Action plan ongoing"
+                  />
+                )}
+                {feedback.actionStatus === "not_yet" && (
+                  <span
+                    className="h-2 w-2 rounded-full border border-white bg-slate-300"
+                    title="Action plan not yet started"
+                  />
+                )}
+              </button>
+              {!isExpandingBacklog ? (
+                <button
+                  onClick={() => setIsExpandingBacklog(true)}
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-orange-200 bg-orange-50 px-3 py-1.5 text-[10px] font-black uppercase tracking-wider text-orange-700 transition hover:bg-orange-100 dark:border-orange-800 dark:bg-orange-950/30 dark:text-orange-300"
+                >
+                  <Archive size={12} />
+                  Backlog
+                </button>
+              ) : null}
+            </div>
+
+            {isExpandingBacklog && (
+              <div className="space-y-2 rounded-xl border border-orange-200 bg-orange-50/50 p-3 dark:border-orange-800 dark:bg-orange-950/20">
+                <textarea
+                  placeholder="Reason for move..."
+                  value={backlogComment}
+                  onChange={(e) => setBacklogComment(e.target.value)}
+                  className="min-h-[64px] w-full resize-none rounded-lg border border-slate-200 bg-white p-2 text-[11px] font-medium outline-none focus:border-orange-400 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
+                  autoFocus
+                />
+                <div className="flex gap-2">
                   <button
-                    onClick={() => removeNote(note.id)}
-                    className="opacity-0 group-hover/note:opacity-100 transition-opacity text-slate-400 hover:text-red-500"
+                    onClick={() => {
+                      if (backlogComment.trim()) {
+                        onMoveBacklog(issue.id, backlogComment.trim());
+                        setIsExpandingBacklog(false);
+                        setBacklogComment("");
+                      } else {
+                        alert("Please provide a reason for moving to backlog");
+                      }
+                    }}
+                    className="flex-1 rounded-lg bg-orange-600 px-2 py-1.5 text-[10px] font-black uppercase tracking-wider text-white hover:bg-orange-500"
                   >
-                    <X size={10} />
+                    Confirm
+                  </button>
+                  <button
+                    onClick={() => {
+                      setIsExpandingBacklog(false);
+                      setBacklogComment("");
+                    }}
+                    className="rounded-lg border border-slate-200 bg-white px-2 py-1.5 text-[10px] font-black uppercase text-slate-700 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"
+                  >
+                    Cancel
                   </button>
                 </div>
               </div>
-            ))}
-          </div>
+            )}
 
-          <div className="flex gap-2">
-            <input
-              type="text"
-              placeholder="Add update..."
-              value={newNote}
-              onChange={(e) => setNewNote(e.target.value)}
-              onKeyDown={(e) => e.key === "Enter" && addNote()}
-              className="flex-1 text-[11px] bg-white border border-slate-200 rounded px-3 py-1.5 outline-none focus:border-blue-400 transition-all font-medium"
-            />
-            <button
-              onClick={addNote}
-              className="bg-slate-100 hover:bg-slate-200 text-slate-600 p-1.5 rounded transition-all shrink-0"
-            >
-              <RefreshCw
-                size={14}
-                className={cn(newNote.trim() && "text-blue-500")}
-              />
-            </button>
-          </div>
-        </div>
-      </td>
-      <td className="px-4 py-5 border-b border-slate-50">
-        <div className="flex flex-col gap-2 min-w-[200px]">
-          {!isExpandingBacklog ? (
-            <button
-              onClick={() => setIsExpandingBacklog(true)}
-              className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-orange-50 text-orange-600 hover:bg-orange-100 transition-all text-[10px] font-black uppercase tracking-widest border border-orange-200/50"
-            >
-              <Archive size={12} />
-              Move to Backlog
-            </button>
-          ) : (
-            <div className="flex flex-col gap-2 p-2 bg-slate-50 rounded-lg border border-slate-200 shadow-inner animate-in fade-in slide-in-from-top-1">
-              <textarea
-                placeholder="Reason for move..."
-                value={backlogComment}
-                onChange={(e) => setBacklogComment(e.target.value)}
-                className="w-full text-[10px] bg-white border border-slate-200 rounded p-2 outline-none focus:border-orange-400 transition-all min-h-[60px] resize-none font-medium"
-                autoFocus
-              />
+            <div className="space-y-1.5">
+              {feedback.notes?.slice(0, 2).map((note: any) => (
+                <div
+                  key={note.id}
+                  className="group/note relative rounded-xl border border-slate-200 bg-slate-50 p-2 dark:border-slate-700 dark:bg-slate-950"
+                >
+                  <p className="pr-4 text-[11px] leading-tight text-slate-800 dark:text-slate-200">
+                    {note.text}
+                  </p>
+                  <div className="mt-1 flex items-center justify-between">
+                    <span className="text-[8px] font-bold uppercase tracking-wider text-slate-600 dark:text-slate-400">
+                      {note.date}
+                      {note.username && ` · ${note.username}`}
+                    </span>
+                    <button
+                      onClick={() => removeNote(note.id)}
+                      className="text-slate-400 opacity-0 transition group-hover/note:opacity-100 hover:text-rose-500"
+                    >
+                      <X size={10} />
+                    </button>
+                  </div>
+                </div>
+              ))}
               <div className="flex gap-2">
+                <input
+                  type="text"
+                  placeholder="Add update..."
+                  value={newNote}
+                  onChange={(e) => setNewNote(e.target.value)}
+                  onKeyDown={(e) => e.key === "Enter" && addNote()}
+                  className="flex-1 rounded-xl border border-slate-200 bg-white px-3 py-2 text-[11px] font-medium text-slate-900 outline-none placeholder:text-slate-500 focus:border-indigo-400 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100 dark:placeholder:text-slate-400"
+                />
                 <button
-                  onClick={() => {
-                    if (backlogComment.trim()) {
-                      onMoveBacklog(issue.id, backlogComment.trim());
-                      setIsExpandingBacklog(false);
-                      setBacklogComment("");
-                    } else {
-                      alert("Please provide a reason for moving to backlog");
-                    }
-                  }}
-                  className="flex-1 px-2 py-1 rounded bg-orange-600 text-white text-[9px] font-black uppercase tracking-widest hover:bg-orange-700 transition-all"
+                  onClick={addNote}
+                  className="rounded-xl border border-slate-200 bg-slate-100 px-3 py-2 text-slate-700 transition hover:bg-indigo-50 hover:text-indigo-600 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
                 >
-                  Confirm Move
-                </button>
-                <button
-                  onClick={() => {
-                    setIsExpandingBacklog(false);
-                    setBacklogComment("");
-                  }}
-                  className="px-2 py-1 rounded bg-white border border-slate-200 text-slate-400 text-[9px] font-black uppercase underline decoration-2 underline-offset-2 hover:text-slate-600 transition-all"
-                >
-                  Cancel
+                  <Send size={14} />
                 </button>
               </div>
             </div>
-          )}
+          </div>
         </div>
-      </td>
-    </tr>
-    {isAnalysisExpanded && (
-      <TicketAnalysis
-        issueId={issue.id}
-        issueKey={issue.key}
-        feedback={feedback}
-        updateFeedback={updateFeedback}
-        isDarkTheme={false}
-        isOpen={isAnalysisExpanded}
-        onClose={() => setIsAnalysisExpanded(false)}
-      />
-    )}
-  </>
-);
+      </div>
+      {isAnalysisExpanded && (
+        <TicketAnalysis
+          issueId={issue.id}
+          issueKey={issue.key}
+          feedback={feedback}
+          updateFeedback={updateFeedback}
+          isDarkTheme={isDarkTheme}
+          isOpen={isAnalysisExpanded}
+          onClose={() => setIsAnalysisExpanded(false)}
+        />
+      )}
+    </>
+  );
 };
+
 
 const MultiSelectFilter = ({
   label,
@@ -504,19 +513,19 @@ const MultiSelectFilter = ({
   };
 
   return (
-    <div className="flex flex-col gap-2 relative" ref={containerRef}>
-      <span className="text-[10px] font-bold text-slate-500 uppercase tracking-widest">
+    <div className="relative flex flex-col gap-1.5" ref={containerRef}>
+      <span className="pl-0.5 text-[10px] font-black uppercase tracking-widest text-slate-500 dark:text-slate-400">
         {label}
       </span>
       <button
         onClick={() => setIsOpen(!isOpen)}
         className={cn(
-          "text-[9px] w-full px-2 py-1 rounded border border-slate-200 outline-none bg-white flex items-center justify-between gap-1 min-h-[22px]",
+          "flex min-h-[38px] w-full items-center justify-between gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-medium text-slate-800 outline-none transition dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100",
           selected.length > 0 &&
-            "border-blue-300 ring-1 ring-blue-50 bg-blue-50/20",
+            "border-indigo-300 bg-indigo-50/40 ring-1 ring-indigo-100 dark:border-indigo-700 dark:bg-indigo-950/30 dark:ring-indigo-900/40",
         )}
       >
-        <span className="truncate max-w-[80px]">
+        <span className="truncate">
           {selected.length === 0
             ? "All"
             : selected.length === 1
@@ -524,8 +533,8 @@ const MultiSelectFilter = ({
               : `${selected.length} selected`}
         </span>
         <ChevronDown
-          size={10}
-          className={cn("transition-transform", isOpen && "rotate-180")}
+          size={12}
+          className={cn("shrink-0 transition-transform", isOpen && "rotate-180")}
         />
       </button>
 
@@ -536,7 +545,7 @@ const MultiSelectFilter = ({
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: 5 }}
             className={cn(
-              "absolute z-[100] top-full mt-1 w-[160px] bg-white border border-slate-200 rounded-lg shadow-xl p-1",
+              "absolute z-[100] top-full mt-1 w-full min-w-[180px] rounded-xl border border-slate-200 bg-white p-1 shadow-xl dark:border-slate-700 dark:bg-slate-900",
               align === "right" ? "right-0" : "left-0",
             )}
           >
@@ -556,7 +565,7 @@ const MultiSelectFilter = ({
                 <button
                   key={opt}
                   onClick={() => toggleOption(opt)}
-                  className="w-full text-left px-2 py-1.5 text-[10px] text-slate-600 hover:bg-slate-50 rounded flex items-center justify-between gap-2"
+                  className="w-full text-left px-2 py-1.5 text-[10px] text-slate-600 hover:bg-slate-50 rounded flex items-center justify-between gap-2 dark:text-slate-300"
                 >
                   <span className="truncate">{opt}</span>
                   {selected.includes(opt) && (
@@ -573,12 +582,13 @@ const MultiSelectFilter = ({
 };
 
 const PROJECTS = [
-  { key: "TEF", context: "System Test IPBasis25", label: "TEF" },
-  { key: "HOPE", context: "System Test IPBasis25", label: "HOPE" },
-  { key: "CIP", context: "System Test IPBasis25", label: "CIP" },
+  {
+    key: "PT",
+    context: "projet_test",
+    label: "PT",
+  },
 ];
-
-const TEF_COMPONENTS = [
+const PT_COMPONENTS = [
   "Robot Connector",
   "Simulations",
   "Core.API",
@@ -619,13 +629,13 @@ const Card = ({
 }) => (
   <div
     className={cn(
-      "bg-white border border-slate-200 rounded-xl p-6 shadow-sm",
+      "bg-white border border-slate-200 rounded-xl p-6 shadow-sm dark:bg-slate-900 dark:border-slate-700",
       className,
     )}
     onClick={onClick}
   >
     {title && (
-      <h3 className="text-sm font-bold text-slate-700 uppercase tracking-wider mb-4">
+      <h3 className="text-sm font-bold text-slate-700 uppercase tracking-wider mb-4 dark:text-slate-200">
         {title}
       </h3>
     )}
@@ -641,7 +651,7 @@ const StatCard = ({
   color,
   trendColor = "text-emerald-500",
   onClick,
-  progress = 60,
+  progress,
 }: {
   title: string;
   value: string | number;
@@ -660,21 +670,23 @@ const StatCard = ({
     )}
     onClick={onClick}
   >
-    <p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-1">
+    <p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-1 dark:text-slate-300">
       {title}
     </p>
     <div className="flex items-baseline gap-2">
-      <h3 className="text-2xl font-bold text-slate-800">{value}</h3>
+      <h3 className="text-2xl font-bold text-slate-800 dark:text-slate-100">{value}</h3>
       {trend && (
         <span className={cn("text-xs font-medium", trendColor)}>{trend}</span>
       )}
     </div>
-    <div className="w-full h-1 bg-slate-100 mt-3 rounded-full overflow-hidden">
-      <div
-        className={cn("h-full", color)}
-        style={{ width: `${progress}%` }}
-      ></div>
-    </div>
+    {typeof progress === "number" && (
+      <div className="w-full h-1 bg-slate-100 mt-3 rounded-full overflow-hidden">
+        <div
+          className={cn("h-full", color)}
+          style={{ width: `${Math.max(0, Math.min(100, progress))}%` }}
+        ></div>
+      </div>
+    )}
   </Card>
 );
 
@@ -688,10 +700,10 @@ const ComponentFilter = ({
   <select
     value={value}
     onChange={(e) => onChange(e.target.value)}
-    className="text-[10px] bg-white border border-slate-200 rounded px-2 py-1 outline-none text-slate-600 font-medium shrink-0 max-w-[120px]"
+    className="text-[10px] bg-white border border-slate-200 rounded px-2 py-1 outline-none text-slate-600 font-medium shrink-0 max-w-[120px] dark:bg-slate-900 dark:border-slate-700 dark:text-slate-300"
   >
     <option value="All">All Components</option>
-    {TEF_COMPONENTS.map((c) => (
+    {PT_COMPONENTS.map((c) => (
       <option key={c} value={c}>
         {c}
       </option>
@@ -705,11 +717,11 @@ const CustomMetricTooltip = ({ active, payload, label }: any) => {
     const issues = data.issues || [];
     return (
       <div className="bg-slate-900 border border-slate-700 p-3 rounded-xl shadow-2xl text-slate-200 min-w-[140px]">
-        <p className="text-[10px] font-bold text-slate-500 uppercase mb-1 tracking-widest">
+        <p className="text-[10px] font-bold text-slate-500 uppercase mb-1 tracking-widest dark:text-slate-300">
           {label}
         </p>
         <div className="flex items-center justify-between gap-4">
-          <span className="text-xs text-slate-400 font-medium">
+          <span className="text-xs text-slate-400 font-medium dark:text-slate-300">
             Total Tickets:
           </span>
           <span className="text-sm font-black text-white font-mono">
@@ -726,7 +738,8 @@ const CustomMetricTooltip = ({ active, payload, label }: any) => {
 };
 
 export default function App() {
-  const [selectedProjectKey, setSelectedProjectKey] = useState("TEF");
+  console.log("🟢 APP.TSX RENDU")
+  const [selectedProjectKey, setSelectedProjectKey] = useState("PT");
 
   const selectedProject = useMemo(
     () => PROJECTS.find((p) => p.key === selectedProjectKey) || PROJECTS[0],
@@ -802,11 +815,11 @@ export default function App() {
     const saved = localStorage.getItem("jira_config");
     return saved ? JSON.parse(saved) : null;
   });
-
   const isAdmin = useMemo(() => {
     if (!config?.email) return false;
-    return config.email.split("@")[0].toLowerCase() === "yriahi";
-  }, [config]);
+        return config.email.toLowerCase() === "ahleeemdabbous3@gmail.com";
+                              }
+, [config]);
 
   const hasFetchedGlobal = useRef<string | null>(null);
 
@@ -825,12 +838,13 @@ export default function App() {
     | "rejection_analysis"
     | "sprints_analysis"
     | "ai_assistant"
+    | "qwen_analysis"
   >(() => {
     const saved = localStorage.getItem("jira_config");
     if (saved) {
       const parsed = JSON.parse(saved);
-      const isYriahi = parsed.email?.split("@")[0].toLowerCase() === "yriahi";
-      return isYriahi ? "dashboard" : "pi_planning";
+      const isAhlem = config?.email?.toLowerCase() === "ahleeemdabbous3@gmail.com";
+      return isAhlem ? "dashboard" : "pi_planning";
     }
     return "dashboard";
   });
@@ -843,13 +857,15 @@ export default function App() {
 
   // Ensure user role only sees permitted views
   useEffect(() => {
-    const isYriahi = config?.email?.split("@")[0].toLowerCase() === "yriahi";
+    const isAhlem = config?.email?.toLowerCase() === "ahleeemdabbous3@gmail.com";
     if (config) {
-      if (!isYriahi) {
+      if (!isAhlem) {
         if (
           view !== "pi_planning" &&
           view !== "pi_planning_analysis" &&
-          view !== "rejection_analysis"
+          view !== "rejection_analysis" &&
+          view !== "qwen_analysis" &&
+          view !== "ai_assistant"
         ) {
           setView("pi_planning");
         }
@@ -872,12 +888,27 @@ export default function App() {
     setStickyMetric(null);
   }, [view]);
   const [isSidebarOpen, setSidebarOpen] = useState(true);
-  const [isDarkMode, setIsDarkMode] = useState(true);
+  const [isDarkMode, setIsDarkMode] = useState(() => {
+    try {
+      const saved = localStorage.getItem("flowguard_theme");
+      if (saved === "light") return false;
+      if (saved === "dark") return true;
+    } catch {
+      /* ignore */
+    }
+    return true;
+  });
   const [isLoading, setIsLoading] = useState(false);
   const [lastRefreshed, setLastRefreshed] = useState<Date | null>(null);
   const [globalFetchCounter, setGlobalFetchCounter] = useState(0);
+  /** Pause l'auto-sync pendant analyse RAG / chat Qwen */
+  const aiBusyRef = useRef(false);
+  const viewRef = useRef(view);
+  useEffect(() => {
+    viewRef.current = view;
+  }, [view]);
 
-  // Component Filters for TEF Metrics
+  // Component Filters for PT Metrics
   const [noRegComp, setNoRegComp] = useState<string[]>([]);
   const [rejComp, setRejComp] = useState<string[]>([]);
   const [confRegComp, setConfRegComp] = useState<string[]>([]);
@@ -899,7 +930,7 @@ export default function App() {
   >(null);
   const [selectedQ3Label, setSelectedQ3Label] = useState<string | null>(null);
   const [tefGlobalMonth, setTefGlobalMonth] = useState("All");
-  const [piPlanningTab, setPiPlanningTab] = useState<"q2" | "q3" | "compare" | "q4">("q2");
+  const [piPlanningTab, setPiPlanningTab] = useState<"q2" | "q3" | "compare" | "q4">("q3");
 
   const [showProposals, setShowProposals] = useState(false);
   const [selectedSprint, setSelectedSprint] = useState("All");
@@ -933,6 +964,7 @@ export default function App() {
         actionPlanLastSaved?: string;
         timezone?: string;
         history?: any[];
+        actionStatus?: string;
       }
     >
   >(() => {
@@ -1271,8 +1303,7 @@ export default function App() {
     if (config) {
       const fetchGlobalMetrics = async () => {
         try {
-          const isYriahi =
-            config?.email?.split("@")[0].toLowerCase() === "yriahi";
+          const isAhlem = config?.email?.toLowerCase() === "ahleeemdabbous3@gmail.com";
           const promises: Promise<any>[] = [];
 
           // Fetch the master tracking ticket for Q2
@@ -1280,10 +1311,22 @@ export default function App() {
             promises.push(
               (async () => {
                 try {
-                  const issues = await searchIssues(config, "key=SYST-9065", [
+                  const issues = await searchIssues(config, "project=PT", [
                     "issuelinks",
                     "changelog",
                   ]);
+                  console.log("ISSUES JIRA :", issues);
+                  console.log(
+                  "🔎 SPRINTS DES ISSUES APRÈS SEARCH :",
+                  issues.map((i: any) => ({
+                    key: i.key,
+                    sprint: i.fields?.sprint,
+                    custom10020: i.fields?.customfield_10020,
+                    custom10500: i.fields?.customfield_10500,
+                  }))
+                );
+                  setAllIssues(issues);
+                  
                   if (issues && issues.length > 0) {
                     const master = issues[0];
                     setMasterLinkIssueQ2(master);
@@ -1316,7 +1359,7 @@ export default function App() {
                 setIsLoadingPlannedTicketsQ3(true);
                 setPlannedTicketsErrorQ3(null);
 
-                const issues = await searchIssues(config, "key=SYST-9216", [
+                const issues = await searchIssues(config, "key=PT-21", [
                   "issuelinks",
                   "changelog",
                 ]);
@@ -1403,9 +1446,27 @@ export default function App() {
               try {
                 setIsLoadingPiCustom(true);
                 const customJql =
-                  'project IN (TEF, HOPE, CIP) AND cf[10900] = "System Test IPBasis25" AND resolution IN (Resolved, Done) AND resolutiondate >= "2026-04-01" AND resolutiondate <= "2026-06-25" AND cf[15300] = "Yes"';
+                  'project = PT AND resolution IN (Resolved, Done) AND resolutiondate >= "2026-01-01" AND resolutiondate <= "2026-06-30"';
                 const customIssues = await searchIssues(config, customJql);
-                setPiPlanningCustomIssues(customIssues);
+                setPiPlanningCustomIssues(
+                  customIssues.filter((issue) => {
+                    const reg = issue.fields?.customfield_10109;
+                    const direct =
+                      typeof reg === "object" && reg !== null
+                        ? String(reg.value || reg.name || reg.id || "")
+                        : String(reg || "");
+                    if (direct.trim().toUpperCase() === "YES") return true;
+                    for (const [k, v] of Object.entries(issue.fields || {})) {
+                      if (!k.startsWith("customfield_")) continue;
+                      const val =
+                        typeof v === "object" && v !== null
+                          ? String((v as any).value || (v as any).name || "")
+                          : String(v || "");
+                      if (val.trim().toUpperCase() === "YES") return true;
+                    }
+                    return false;
+                  }),
+                );
               } catch (err) {
                 console.error(
                   "Failed to fetch custom Pi Planning tickets:",
@@ -1423,7 +1484,7 @@ export default function App() {
               try {
                 setIsLoadingPiRejected(true);
                 const customRejectedJql =
-                  'project IN (TEF, HOPE, CIP) AND cf[10900] = "System Test IPBasis25" AND resolution in (Incomplete, "False handling or configuration", Rejected, Obsolete, "No interest", Declined) AND resolutiondate >= "2026-04-01" AND resolutiondate <= "2026-06-25"';
+                  'project = PT AND resolution in (Incomplete, "False handling or configuration", Rejected, Obsolete, "No interest", Declined) AND resolutiondate >= "2026-01-01" AND resolutiondate <= "2026-06-30"';
                 const rejectedIssues = await searchIssues(
                   config,
                   customRejectedJql,
@@ -1446,7 +1507,7 @@ export default function App() {
               try {
                 setIsLoadingPiResolvedAll(true);
                 const customResolvedAllJql =
-                  'project IN (TEF, HOPE, CIP) AND cf[10900] = "System Test IPBasis25" AND resolution IN (Resolved, Done) AND resolutiondate >= "2026-04-02" AND resolutiondate <= "2026-06-25"';
+                  'project = PT AND resolution IN (Resolved, Done) AND resolutiondate >= "2026-01-01" AND resolutiondate <= "2026-06-30"';
                 const resolvedAllIssues = await searchIssues(
                   config,
                   customResolvedAllJql,
@@ -1463,13 +1524,13 @@ export default function App() {
             })(),
           );
 
-          // Fetch Custom Pi Planning Total Created Issues based on System Test IPBasis25 during Q2
+          // Fetch Custom Pi Planning Total Created Issues based on projet_test during Q2
           promises.push(
             (async () => {
               try {
                 setIsLoadingPiTotalCreated(true);
                 const customTotalCreatedJql =
-                  'project IN (TEF, HOPE, CIP) AND cf[10900] = "System Test IPBasis25" AND created >= "2026-04-01" AND created <= "2026-06-25"';
+                  'project = PT AND created >= "2026-01-01" AND created <= "2026-06-30"';
                 const totalCreatedIssues = await searchIssues(
                   config,
                   customTotalCreatedJql,
@@ -1492,7 +1553,7 @@ export default function App() {
               try {
                 setIsLoadingPiMtfRegression(true);
                 const customMtfJql =
-                  'project IN (TEF, HOPE, CIP) AND cf[10900] = "System Test IPBasis25" AND labels = "MTF_ISD_Regression" AND resolutiondate >= "2026-04-01" AND resolutiondate <= "2026-06-25"';
+                  'project = PT AND labels = "MTF_ISD_Regression" AND resolutiondate >= "2026-01-01" AND resolutiondate <= "2026-06-30"';
                 const mtfIssues = await searchIssues(config, customMtfJql);
                 setPiPlanningMtfRegressionIssues(mtfIssues);
               } catch (err) {
@@ -1512,7 +1573,7 @@ export default function App() {
               try {
                 setIsLoadingPiItRegression(true);
                 const customItJql =
-                  'project IN (TEF, HOPE, CIP) AND cf[10900] = "System Test IPBasis25" AND labels = "IT_ISD_Regression" AND resolutiondate >= "2026-04-01" AND resolutiondate <= "2026-06-25"';
+                  'project = PT AND labels = "IT_ISD_Regression" AND resolutiondate >= "2026-01-01" AND resolutiondate <= "2026-06-30"';
                 const itIssues = await searchIssues(config, customItJql);
                 setPiPlanningItRegressionIssues(itIssues);
               } catch (err) {
@@ -1532,7 +1593,7 @@ export default function App() {
               try {
                 setIsLoadingPiHw(true);
                 const customHwJql =
-                  'project IN (TEF, HOPE, CIP) AND cf[10900] = "System Test IPBasis25" AND labels = "HW_Issue" AND resolutiondate >= "2026-04-01" AND resolutiondate <= "2026-06-25"';
+                  'project = PT AND labels = "HW_Issue" AND resolutiondate >= "2026-01-01" AND resolutiondate <= "2026-06-30"';
                 const hwIssues = await searchIssues(config, customHwJql);
                 setPiPlanningHwIssues(hwIssues);
               } catch (err) {
@@ -1552,7 +1613,7 @@ export default function App() {
               try {
                 setIsLoadingPiRd(true);
                 const customRdJql =
-                  'project IN (TEF, HOPE, CIP) AND cf[10900] = "System Test IPBasis25" AND labels = "R&D_Issue" AND resolutiondate >= "2026-04-01" AND resolutiondate <= "2026-06-25"';
+                  'project = PT AND labels = "R&D_Issue" AND resolutiondate >= "2026-01-01" AND resolutiondate <= "2026-06-30"';
                 const rdIssues = await searchIssues(config, customRdJql);
                 setPiPlanningRdIssues(rdIssues);
               } catch (err) {
@@ -1572,7 +1633,7 @@ export default function App() {
               try {
                 setIsLoadingPiAndiSdk(true);
                 const customAndiSdkJql =
-                  'project IN (TEF, HOPE, CIP) AND cf[10900] = "System Test IPBasis25" AND labels = "AndiSDK_Issue" AND resolutiondate >= "2026-04-01" AND resolutiondate <= "2026-06-25"';
+                  'project = PT AND labels = "AndiSDK_Issue" AND resolutiondate >= "2026-01-01" AND resolutiondate <= "2026-06-30"';
                 const andiSdkIssues = await searchIssues(
                   config,
                   customAndiSdkJql,
@@ -1595,7 +1656,7 @@ export default function App() {
               try {
                 setIsLoadingPiNoRegression(true);
                 const noRegressionJql =
-                  'cf[10900] = "System Test IPBasis25" AND updated >= "2026-04-01" AND updated <= "2026-06-25"';
+                  'project = PT AND updated >= "2026-01-01" AND updated <= "2026-06-30"';
                 const allCandidates = await searchIssues(
                   config,
                   noRegressionJql,
@@ -1603,12 +1664,12 @@ export default function App() {
                 );
                 const filtered = allCandidates.filter((i) => {
                   if (!i || !i.fields) return false;
-                  const val = i.fields.customfield_10900 as any;
+                  const val = i.fields.customfield_10108 as any;
                   const contextVal =
                     typeof val === "object" && val !== null
-                      ? val.value || val.name || val.id
+                      ? val?.value || val?.name || val?.id
                       : val;
-                  if (contextVal !== "System Test IPBasis25") return false;
+                  if (contextVal !== "projet_test") return false;
 
                   const histories = i.changelog?.histories || [];
                   return histories.some((h) => {
@@ -1621,7 +1682,7 @@ export default function App() {
 
                     return h.items.some(
                       (item) =>
-                        (item.field === "customfield_15300" ||
+                        (item.field === "customfield_10109" ||
                           item.field?.toLowerCase() === "regression") &&
                         item.fromString?.trim().toUpperCase() === "YES" &&
                         item.toString?.trim().toUpperCase() === "NO",
@@ -1646,9 +1707,27 @@ export default function App() {
               try {
                 setIsLoadingPiCustomQ3(true);
                 const customJqlQ3 =
-                  'project IN (TEF, HOPE, CIP) AND cf[10900] = "System Test IPBasis25" AND resolution IN (Resolved, Done) AND resolutiondate >= "2026-06-26" AND resolutiondate <= "2026-09-26" AND cf[15300] = "Yes"';
+                  'project = PT AND resolution IN (Resolved, Done) AND resolutiondate >= "2026-07-01" AND resolutiondate <= "2026-12-31"';
                 const customIssues = await searchIssues(config, customJqlQ3);
-                setPiPlanningCustomIssuesQ3(customIssues);
+                setPiPlanningCustomIssuesQ3(
+                  customIssues.filter((issue) => {
+                    const reg = issue.fields?.customfield_10109;
+                    const direct =
+                      typeof reg === "object" && reg !== null
+                        ? String(reg.value || reg.name || reg.id || "")
+                        : String(reg || "");
+                    if (direct.trim().toUpperCase() === "YES") return true;
+                    for (const [k, v] of Object.entries(issue.fields || {})) {
+                      if (!k.startsWith("customfield_")) continue;
+                      const val =
+                        typeof v === "object" && v !== null
+                          ? String((v as any).value || (v as any).name || "")
+                          : String(v || "");
+                      if (val.trim().toUpperCase() === "YES") return true;
+                    }
+                    return false;
+                  }),
+                );
               } catch (err) {
                 console.error("Failed to fetch Q3 custom Pi Planning tickets:", err);
               } finally {
@@ -1662,7 +1741,7 @@ export default function App() {
               try {
                 setIsLoadingPiRejectedQ3(true);
                 const customRejectedJqlQ3 =
-                  'project IN (TEF, HOPE, CIP) AND cf[10900] = "System Test IPBasis25" AND resolution IN (Incomplete, "False handling or configuration", Rejected, Obsolete, "No interest", Declined) AND resolutiondate >= "2026-06-26" AND resolutiondate <= "2026-09-26"';
+                  'project = PT AND resolution IN (Incomplete, "False handling or configuration", Rejected, Obsolete, "No interest", Declined) AND resolutiondate >= "2026-07-01" AND resolutiondate <= "2026-12-31"';
                 const rejectedIssues = await searchIssues(config, customRejectedJqlQ3);
                 setPiPlanningRejectedIssuesQ3(rejectedIssues);
               } catch (err) {
@@ -1678,7 +1757,7 @@ export default function App() {
               try {
                 setIsLoadingPiResolvedAllQ3(true);
                 const customResolvedAllJqlQ3 =
-                  'project IN (TEF, HOPE, CIP) AND cf[10900] = "System Test IPBasis25" AND resolution IN (Resolved, Done) AND resolutiondate >= "2026-06-26" AND resolutiondate <= "2026-09-26"';
+                  'project = PT AND resolution IN (Resolved, Done) AND resolutiondate >= "2026-07-01" AND resolutiondate <= "2026-12-31"';
                 const resolvedAllIssues = await searchIssues(config, customResolvedAllJqlQ3);
                 setPiPlanningResolvedAllIssuesQ3(resolvedAllIssues);
               } catch (err) {
@@ -1694,7 +1773,7 @@ export default function App() {
               try {
                 setIsLoadingPiTotalCreatedQ3(true);
                 const customTotalCreatedJqlQ3 =
-                  'project IN (TEF, HOPE, CIP) AND cf[10900] = "System Test IPBasis25" AND created >= "2026-06-26" AND created <= "2026-09-26"';
+                  'project = PT AND created >= "2026-07-01" AND created <= "2026-12-31"';
                 const totalCreatedIssues = await searchIssues(config, customTotalCreatedJqlQ3);
                 setPiPlanningTotalCreatedIssuesQ3(totalCreatedIssues);
               } catch (err) {
@@ -1710,7 +1789,7 @@ export default function App() {
               try {
                 setIsLoadingPiMtfRegressionQ3(true);
                 const customMtfJqlQ3 =
-                  'project IN (TEF, HOPE, CIP) AND cf[10900] = "System Test IPBasis25" AND labels = "MTF_ISD_Regression_Q3" AND resolutiondate >= "2026-06-26" AND resolutiondate <= "2026-09-26"';
+                  'project = PT AND labels = "MTF_ISD_Regression_Q3" AND resolutiondate >= "2026-07-01" AND resolutiondate <= "2026-12-31"';
                 const mtfIssues = await searchIssues(config, customMtfJqlQ3);
                 setPiPlanningMtfRegressionIssuesQ3(mtfIssues);
               } catch (err) {
@@ -1726,7 +1805,7 @@ export default function App() {
               try {
                 setIsLoadingPiItRegressionQ3(true);
                 const customItJqlQ3 =
-                  'project IN (TEF, HOPE, CIP) AND cf[10900] = "System Test IPBasis25" AND labels = "IT_ISD_Regression_Q3" AND resolutiondate >= "2026-06-26" AND resolutiondate <= "2026-09-26"';
+                  'project = PT AND labels = "IT_ISD_Regression_Q3" AND resolutiondate >= "2026-07-01" AND resolutiondate <= "2026-12-31"';
                 const itIssues = await searchIssues(config, customItJqlQ3);
                 setPiPlanningItRegressionIssuesQ3(itIssues);
               } catch (err) {
@@ -1742,7 +1821,7 @@ export default function App() {
               try {
                 setIsLoadingPiHwQ3(true);
                 const customHwJqlQ3 =
-                  'project IN (TEF, HOPE, CIP) AND cf[10900] = "System Test IPBasis25" AND labels = "HW_Issue_Q3" AND resolutiondate >= "2026-06-26" AND resolutiondate <= "2026-09-26"';
+                  'project = PT AND labels = "HW_Issue_Q3" AND resolutiondate >= "2026-07-01" AND resolutiondate <= "2026-12-31"';
                 const hwIssues = await searchIssues(config, customHwJqlQ3);
                 setPiPlanningHwIssuesQ3(hwIssues);
               } catch (err) {
@@ -1758,7 +1837,7 @@ export default function App() {
               try {
                 setIsLoadingPiRdQ3(true);
                 const customRdJqlQ3 =
-                  'project IN (TEF, HOPE, CIP) AND cf[10900] = "System Test IPBasis25" AND labels = "R&D_Issue_Q3" AND resolutiondate >= "2026-06-26" AND resolutiondate <= "2026-09-26"';
+                  'project = PT AND labels = "R&D_Issue_Q3" AND resolutiondate >= "2026-07-01" AND resolutiondate <= "2026-12-31"';
                 const rdIssues = await searchIssues(config, customRdJqlQ3);
                 setPiPlanningRdIssuesQ3(rdIssues);
               } catch (err) {
@@ -1774,7 +1853,7 @@ export default function App() {
               try {
                 setIsLoadingPiAndiSdkQ3(true);
                 const customAndiSdkJqlQ3 =
-                  'project IN (TEF, HOPE, CIP) AND cf[10900] = "System Test IPBasis25" AND labels = "AndiSDK_Issue_Q3" AND resolutiondate >= "2026-06-26" AND resolutiondate <= "2026-09-26"';
+                  'project = PT AND labels = "AndiSDK_Issue_Q3" AND resolutiondate >= "2026-07-01" AND resolutiondate <= "2026-12-31"';
                 const andiSdkIssues = await searchIssues(config, customAndiSdkJqlQ3);
                 setPiPlanningAndiSdkIssuesQ3(andiSdkIssues);
               } catch (err) {
@@ -1790,16 +1869,16 @@ export default function App() {
               try {
                 setIsLoadingPiNoRegressionQ3(true);
                 const noRegressionJqlQ3 =
-                  'cf[10900] = "System Test IPBasis25" AND updated >= "2026-06-26" AND updated <= "2026-09-26"';
+                  'project = PT AND updated >= "2026-07-01" AND updated <= "2026-12-31"';
                 const allCandidates = await searchIssues(config, noRegressionJqlQ3, ["changelog"]);
                 const filtered = allCandidates.filter((i) => {
                   if (!i || !i.fields) return false;
-                  const val = i.fields.customfield_10900 as any;
+                  const val = i.fields.customfield_10108 as any;
                   const contextVal =
                     typeof val === "object" && val !== null
-                      ? val.value || val.name || val.id
+                      ? val?.value || val?.name || val?.id
                       : val;
-                  if (contextVal !== "System Test IPBasis25") return false;
+                  if (contextVal !== "projet_test") return false;
 
                   const histories = i.changelog?.histories || [];
                   return histories.some((h) => {
@@ -1811,7 +1890,7 @@ export default function App() {
 
                     return h.items.some(
                       (item) =>
-                        (item.field === "customfield_15300" ||
+                        (item.field === "customfield_10109" ||
                           item.field?.toLowerCase() === "regression") &&
                         item.fromString?.trim().toUpperCase() === "YES" &&
                         item.toString?.trim().toUpperCase() === "NO",
@@ -1827,29 +1906,31 @@ export default function App() {
             })(),
           );
 
-          // Fetch Custom Pi Planning Dependency Issues (Dep_Hope_Q2, Dep_CIP_Q2, Dep_TEF_Q2)
+          // Fetch Custom Pi Planning Dependency Issues (Dep_PT_Q2)
           promises.push(
             (async () => {
               try {
                 setIsLoadingPiDep(true);
                 const depJql =
-                  'project IN (TEF, HOPE, CIP) AND cf[10900] = "System Test IPBasis25" AND labels in (Dep_Hope_Q2, Dep_CIP_Q2, Dep_TEF_Q2)';
+                  'project = PT AND labels in (Dep_PT_Q2)';
                 const depIssues = await searchIssues(config, depJql);
 
                 const tef = depIssues.filter(
                   (issue) =>
-                    issue.key.startsWith("TEF-") &&
-                    issue.fields.labels?.includes("Dep_TEF_Q2"),
+                    issue.key.startsWith("PT-") &&
+                    (issue.fields.labels?.includes("Dep_PT_Q2") || issue.fields.labels?.includes("Dep_PT_Q2")),
                 );
                 const hope = depIssues.filter(
                   (issue) =>
-                    issue.key.startsWith("HOPE-") &&
-                    issue.fields.labels?.includes("Dep_Hope_Q2"),
+                    issue.key.startsWith("PT-") &&
+                    (issue.fields.labels?.includes("Dep_PT_Q2") ||
+                      issue.fields.labels?.includes("Dep_PT_Q2")),
                 );
                 const cip = depIssues.filter(
                   (issue) =>
-                    issue.key.startsWith("CIP-") &&
-                    issue.fields.labels?.includes("Dep_CIP_Q2"),
+                    issue.key.startsWith("PT-") &&
+                    (issue.fields.labels?.includes("Dep_PT_Q2") ||
+                      issue.fields.labels?.includes("Dep_PT_Q2")),
                 );
 
                 setPiPlanningDepTefIssues(tef);
@@ -1928,12 +2009,14 @@ export default function App() {
 
   // Data State
   const [allIssues, setAllIssues] = useState<JiraIssue[]>([]);
-
+ 
   useEffect(() => {
     if (isDarkMode) {
       document.documentElement.classList.add("dark");
+      localStorage.setItem("flowguard_theme", "dark");
     } else {
       document.documentElement.classList.remove("dark");
+      localStorage.setItem("flowguard_theme", "light");
     }
   }, [isDarkMode]);
 
@@ -1943,6 +2026,56 @@ export default function App() {
       localStorage.setItem("jira_config", JSON.stringify(config));
     }
   }, [config]);
+
+  // Lit la valeur d'un champ Jira (texte, select, objet)
+  const readJiraFieldValue = (val: any): string => {
+    if (val === undefined || val === null || val === "") return "";
+    if (typeof val === "string" || typeof val === "number") return String(val);
+    if (typeof val === "object") {
+      return String(val.value || val.name || val.id || "").trim();
+    }
+    return "";
+  };
+
+  // Project Interface PT = customfield_10108 (chez encadrant: 10900)
+  const getProjectInterfaceValue = (issue: JiraIssue): string => {
+    const direct =
+      readJiraFieldValue(issue.fields?.customfield_10108) ||
+      readJiraFieldValue((issue.fields as any)?.customfield_10900);
+    if (direct) return direct;
+    const fields = issue.fields || {};
+    for (const key of Object.keys(fields)) {
+      if (!key.startsWith("customfield_")) continue;
+      const v = readJiraFieldValue(fields[key]);
+      if (v.toLowerCase() === "projet_test") return v;
+    }
+    return "";
+  };
+
+  // Regression PT = customfield_10109 (chez encadrant: 15300)
+  const getRegressionValue = (issue: JiraIssue): string => {
+    const direct =
+      readJiraFieldValue(issue.fields?.customfield_10109) ||
+      readJiraFieldValue((issue.fields as any)?.customfield_15300);
+    if (direct) return direct.toUpperCase();
+    const fields = issue.fields || {};
+    for (const key of Object.keys(fields)) {
+      if (!key.startsWith("customfield_")) continue;
+      const v = readJiraFieldValue(fields[key]).toUpperCase();
+      if (v === "YES" || v === "NO") return v;
+    }
+    return "";
+  };
+
+  const matchesProjectContext = (issue: JiraIssue): boolean => {
+    if (!issue?.fields) return false;
+    const contextVal = getProjectInterfaceValue(issue);
+    if (contextVal === selectedProject.context) return true;
+    // Projet PT de démo: si le champ Project Interface n'est pas trouvé,
+    // on prend quand même tous les tickets du projet pour remplir le dashboard.
+    if (selectedProject.key === "PT" && !contextVal) return true;
+    return false;
+  };
 
   const isEstimated = (issue: JiraIssue) => {
     const f = issue.fields;
@@ -2112,11 +2245,16 @@ export default function App() {
   const fetchData = async (isSilent = false) => {
     if (!config) return;
     setGlobalFetchCounter((prev) => prev + 1);
-    const isYriahi = config?.email?.split("@")[0].toLowerCase() === "yriahi";
-
-    // If not yriahi, their views are locked to pi_planning, which is fully loaded in parallel by fetchGlobalMetrics.
+    const isAhlem = config?.email?.toLowerCase() === "ahleeemdabbous3@gmail.com";
+    // If not ahlem, their views are locked to pi_planning, which is fully loaded in parallel by fetchGlobalMetrics.
     // Exit early to completely avoid redundant fetching and load delays.
-    if (!isYriahi) {
+    console.log("🔍 AUTO SYNC DEBUG");
+    console.log("📧 config.email =", config?.email);
+    console.log("👤 isAhlem =", isAhlem);
+    console.log("🔄 isSilent =", isSilent);
+    console.log("📌 selectedProjectKey =", selectedProjectKey);
+    console.log("📊 allIssues avant fetch =", allIssues.length);
+    if (!isAhlem) {
       setAllIssues([]);
       return;
     }
@@ -2141,9 +2279,27 @@ export default function App() {
             (async () => {
               try {
                 const customJql =
-                  'project IN (TEF, HOPE, CIP) AND cf[10900] = "System Test IPBasis25" AND resolution IN (Resolved, Done) AND resolutiondate >= "2026-04-01" AND resolutiondate <= "2026-06-25" AND cf[15300] = "Yes"';
+                  'project = PT AND resolution IN (Resolved, Done) AND resolutiondate >= "2026-01-01" AND resolutiondate <= "2026-06-30"';
             const customIssues = await searchIssues(config, customJql);
-            setPiPlanningCustomIssues(customIssues);
+            setPiPlanningCustomIssues(
+                  customIssues.filter((issue) => {
+                    const reg = issue.fields?.customfield_10109;
+                    const direct =
+                      typeof reg === "object" && reg !== null
+                        ? String(reg.value || reg.name || reg.id || "")
+                        : String(reg || "");
+                    if (direct.trim().toUpperCase() === "YES") return true;
+                    for (const [k, v] of Object.entries(issue.fields || {})) {
+                      if (!k.startsWith("customfield_")) continue;
+                      const val =
+                        typeof v === "object" && v !== null
+                          ? String((v as any).value || (v as any).name || "")
+                          : String(v || "");
+                      if (val.trim().toUpperCase() === "YES") return true;
+                    }
+                    return false;
+                  }),
+                );
           } catch (err) {
             console.error(
               "Failed to fetch custom Pi Planning tickets during fetchData:",
@@ -2158,7 +2314,7 @@ export default function App() {
             (async () => {
               try {
                 const customRejectedJql =
-                  'project IN (TEF, HOPE, CIP) AND cf[10900] = "System Test IPBasis25" AND resolution in (Incomplete, "False handling or configuration", Rejected, Obsolete, "No interest", Declined) AND resolutiondate >= "2026-04-01" AND resolutiondate <= "2026-06-25"';
+                  'project = PT AND resolution in (Incomplete, "False handling or configuration", Rejected, Obsolete, "No interest", Declined) AND resolutiondate >= "2026-01-01" AND resolutiondate <= "2026-06-30"';
             const rejectedIssues = await searchIssues(
               config,
               customRejectedJql,
@@ -2178,7 +2334,7 @@ export default function App() {
             (async () => {
               try {
                 const customResolvedAllJql =
-                  'project IN (TEF, HOPE, CIP) AND cf[10900] = "System Test IPBasis25" AND resolution IN (Resolved, Done) AND resolutiondate >= "2026-04-02" AND resolutiondate <= "2026-06-25"';
+                  'project = PT AND resolution IN (Resolved, Done) AND resolutiondate >= "2026-01-01" AND resolutiondate <= "2026-06-30"';
             const resolvedAllIssues = await searchIssues(
               config,
               customResolvedAllJql,
@@ -2198,7 +2354,7 @@ export default function App() {
             (async () => {
               try {
                 const customTotalCreatedJql =
-                  'project IN (TEF, HOPE, CIP) AND cf[10900] = "System Test IPBasis25" AND created >= "2026-04-01" AND created <= "2026-06-25"';
+                  'project = PT AND created >= "2026-01-01" AND created <= "2026-06-30"';
             const totalCreatedIssues = await searchIssues(
               config,
               customTotalCreatedJql,
@@ -2218,7 +2374,7 @@ export default function App() {
             (async () => {
               try {
                 const customMtfJql =
-                  'project IN (TEF, HOPE, CIP) AND cf[10900] = "System Test IPBasis25" AND labels = "MTF_ISD_Regression" AND resolutiondate >= "2026-04-01" AND resolutiondate <= "2026-06-25"';
+                  'project = PT AND labels = "MTF_ISD_Regression" AND resolutiondate >= "2026-01-01" AND resolutiondate <= "2026-06-30"';
                 const mtfIssues = await searchIssues(config, customMtfJql);
                 setPiPlanningMtfRegressionIssues(mtfIssues);
           } catch (err) {
@@ -2235,7 +2391,7 @@ export default function App() {
             (async () => {
               try {
                 const customItJql =
-                  'project IN (TEF, HOPE, CIP) AND cf[10900] = "System Test IPBasis25" AND labels = "IT_ISD_Regression" AND resolutiondate >= "2026-04-01" AND resolutiondate <= "2026-06-25"';
+                  'project = PT AND labels = "IT_ISD_Regression" AND resolutiondate >= "2026-01-01" AND resolutiondate <= "2026-06-30"';
                 const itIssues = await searchIssues(config, customItJql);
                 setPiPlanningItRegressionIssues(itIssues);
           } catch (err) {
@@ -2252,7 +2408,7 @@ export default function App() {
             (async () => {
               try {
                 const customHwJql =
-                  'project IN (TEF, HOPE, CIP) AND cf[10900] = "System Test IPBasis25" AND labels = "HW_Issue" AND resolutiondate >= "2026-04-01" AND resolutiondate <= "2026-06-25"';
+                  'project = PT AND labels = "HW_Issue" AND resolutiondate >= "2026-01-01" AND resolutiondate <= "2026-06-30"';
                 const hwIssues = await searchIssues(config, customHwJql);
                 setPiPlanningHwIssues(hwIssues);
           } catch (err) {
@@ -2269,7 +2425,7 @@ export default function App() {
             (async () => {
               try {
                 const customRdJql =
-                  'project IN (TEF, HOPE, CIP) AND cf[10900] = "System Test IPBasis25" AND labels = "R&D_Issue" AND resolutiondate >= "2026-04-01" AND resolutiondate <= "2026-06-25"';
+                  'project = PT AND labels = "R&D_Issue" AND resolutiondate >= "2026-01-01" AND resolutiondate <= "2026-06-30"';
                 const rdIssues = await searchIssues(config, customRdJql);
                 setPiPlanningRdIssues(rdIssues);
           } catch (err) {
@@ -2286,7 +2442,7 @@ export default function App() {
         (async () => {
           try {
             const customAndiSdkJql =
-              'project IN (TEF, HOPE, CIP) AND cf[10900] = "System Test IPBasis25" AND labels = "AndiSDK_Issue" AND resolutiondate >= "2026-04-01" AND resolutiondate <= "2026-06-25"';
+              'project = PT AND labels = "AndiSDK_Issue" AND resolutiondate >= "2026-01-01" AND resolutiondate <= "2026-06-30"';
             const andiSdkIssues = await searchIssues(config, customAndiSdkJql);
             setPiPlanningAndiSdkIssues(andiSdkIssues);
           } catch (err) {
@@ -2303,18 +2459,18 @@ export default function App() {
         (async () => {
           try {
             const noRegressionJql =
-              'cf[10900] = "System Test IPBasis25" AND updated >= "2026-04-01" AND updated <= "2026-06-25"';
+              'project = PT AND updated >= "2026-01-01" AND updated <= "2026-06-30"';
             const allCandidates = await searchIssues(config, noRegressionJql, [
               "changelog",
             ]);
             const filtered = allCandidates.filter((i) => {
               if (!i || !i.fields) return false;
-              const val = i.fields.customfield_10900 as any;
+              const val = i.fields.customfield_10108 as any;
               const contextVal =
                 typeof val === "object" && val !== null
-                  ? val.value || val.name || val.id
+                  ? val?.value || val?.name || val?.id
                   : val;
-              if (contextVal !== "System Test IPBasis25") return false;
+              if (contextVal !== "projet_test") return false;
 
               const histories = i.changelog?.histories || [];
               return histories.some((h) => {
@@ -2327,7 +2483,7 @@ export default function App() {
 
                 return h.items.some(
                   (item) =>
-                    (item.field === "customfield_15300" ||
+                    (item.field === "customfield_10109" ||
                       item.field?.toLowerCase() === "regression") &&
                     item.fromString?.trim().toUpperCase() === "YES" &&
                     item.toString?.trim().toUpperCase() === "NO",
@@ -2349,9 +2505,27 @@ export default function App() {
         (async () => {
           try {
             const customJqlQ3 =
-              'project IN (TEF, HOPE, CIP) AND cf[10900] = "System Test IPBasis25" AND resolution IN (Resolved, Done) AND resolutiondate >= "2026-06-26" AND resolutiondate <= "2026-09-26" AND cf[15300] = "Yes"';
+              'project = PT AND resolution IN (Resolved, Done) AND resolutiondate >= "2026-07-01" AND resolutiondate <= "2026-12-31"';
             const customIssues = await searchIssues(config, customJqlQ3);
-            setPiPlanningCustomIssuesQ3(customIssues);
+            setPiPlanningCustomIssuesQ3(
+                  customIssues.filter((issue) => {
+                    const reg = issue.fields?.customfield_10109;
+                    const direct =
+                      typeof reg === "object" && reg !== null
+                        ? String(reg.value || reg.name || reg.id || "")
+                        : String(reg || "");
+                    if (direct.trim().toUpperCase() === "YES") return true;
+                    for (const [k, v] of Object.entries(issue.fields || {})) {
+                      if (!k.startsWith("customfield_")) continue;
+                      const val =
+                        typeof v === "object" && v !== null
+                          ? String((v as any).value || (v as any).name || "")
+                          : String(v || "");
+                      if (val.trim().toUpperCase() === "YES") return true;
+                    }
+                    return false;
+                  }),
+                );
           } catch (err) {
             console.error("Failed to fetch Q3 custom Pi Planning tickets during fetchData:", err);
           }
@@ -2362,7 +2536,7 @@ export default function App() {
         (async () => {
           try {
             const customRejectedJqlQ3 =
-              'project IN (TEF, HOPE, CIP) AND cf[10900] = "System Test IPBasis25" AND resolution IN (Incomplete, "False handling or configuration", Rejected, Obsolete, "No interest", Declined) AND resolutiondate >= "2026-06-26" AND resolutiondate <= "2026-09-26"';
+              'project = PT AND resolution IN (Incomplete, "False handling or configuration", Rejected, Obsolete, "No interest", Declined) AND resolutiondate >= "2026-07-01" AND resolutiondate <= "2026-12-31"';
             const rejectedIssues = await searchIssues(config, customRejectedJqlQ3);
             setPiPlanningRejectedIssuesQ3(rejectedIssues);
           } catch (err) {
@@ -2375,7 +2549,7 @@ export default function App() {
         (async () => {
           try {
             const customResolvedAllJqlQ3 =
-              'project IN (TEF, HOPE, CIP) AND cf[10900] = "System Test IPBasis25" AND resolution IN (Resolved, Done) AND resolutiondate >= "2026-06-26" AND resolutiondate <= "2026-09-26"';
+              'project = PT AND resolution IN (Resolved, Done) AND resolutiondate >= "2026-07-01" AND resolutiondate <= "2026-12-31"';
             const resolvedAllIssues = await searchIssues(config, customResolvedAllJqlQ3);
             setPiPlanningResolvedAllIssuesQ3(resolvedAllIssues);
           } catch (err) {
@@ -2388,7 +2562,7 @@ export default function App() {
         (async () => {
           try {
             const customTotalCreatedJqlQ3 =
-              'project IN (TEF, HOPE, CIP) AND cf[10900] = "System Test IPBasis25" AND created >= "2026-06-26" AND created <= "2026-09-26"';
+              'project = PT AND created >= "2026-07-01" AND created <= "2026-12-31"';
             const totalCreatedIssues = await searchIssues(config, customTotalCreatedJqlQ3);
             setPiPlanningTotalCreatedIssuesQ3(totalCreatedIssues);
           } catch (err) {
@@ -2401,7 +2575,7 @@ export default function App() {
         (async () => {
           try {
             const customMtfJqlQ3 =
-              'project IN (TEF, HOPE, CIP) AND cf[10900] = "System Test IPBasis25" AND labels = "MTF_ISD_Regression_Q3" AND resolutiondate >= "2026-06-26" AND resolutiondate <= "2026-09-26"';
+              'project = PT AND labels = "MTF_ISD_Regression_Q3" AND resolutiondate >= "2026-07-01" AND resolutiondate <= "2026-12-31"';
             const mtfIssues = await searchIssues(config, customMtfJqlQ3);
             setPiPlanningMtfRegressionIssuesQ3(mtfIssues);
           } catch (err) {
@@ -2414,7 +2588,7 @@ export default function App() {
         (async () => {
           try {
             const customItJqlQ3 =
-              'project IN (TEF, HOPE, CIP) AND cf[10900] = "System Test IPBasis25" AND labels = "IT_ISD_Regression_Q3" AND resolutiondate >= "2026-06-26" AND resolutiondate <= "2026-09-26"';
+              'project = PT AND labels = "IT_ISD_Regression_Q3" AND resolutiondate >= "2026-07-01" AND resolutiondate <= "2026-12-31"';
             const itIssues = await searchIssues(config, customItJqlQ3);
             setPiPlanningItRegressionIssuesQ3(itIssues);
           } catch (err) {
@@ -2427,7 +2601,7 @@ export default function App() {
         (async () => {
           try {
             const customHwJqlQ3 =
-              'project IN (TEF, HOPE, CIP) AND cf[10900] = "System Test IPBasis25" AND labels = "HW_Issue_Q3" AND resolutiondate >= "2026-06-26" AND resolutiondate <= "2026-09-26"';
+              'project = PT AND labels = "HW_Issue_Q3" AND resolutiondate >= "2026-07-01" AND resolutiondate <= "2026-12-31"';
             const hwIssues = await searchIssues(config, customHwJqlQ3);
             setPiPlanningHwIssuesQ3(hwIssues);
           } catch (err) {
@@ -2440,7 +2614,7 @@ export default function App() {
         (async () => {
           try {
             const customRdJqlQ3 =
-              'project IN (TEF, HOPE, CIP) AND cf[10900] = "System Test IPBasis25" AND labels = "R&D_Issue_Q3" AND resolutiondate >= "2026-06-26" AND resolutiondate <= "2026-09-26"';
+              'project = PT AND labels = "R&D_Issue_Q3" AND resolutiondate >= "2026-07-01" AND resolutiondate <= "2026-12-31"';
             const rdIssues = await searchIssues(config, customRdJqlQ3);
             setPiPlanningRdIssuesQ3(rdIssues);
           } catch (err) {
@@ -2453,7 +2627,7 @@ export default function App() {
         (async () => {
           try {
             const customAndiSdkJqlQ3 =
-              'project IN (TEF, HOPE, CIP) AND cf[10900] = "System Test IPBasis25" AND labels = "AndiSDK_Issue_Q3" AND resolutiondate >= "2026-06-26" AND resolutiondate <= "2026-09-26"';
+              'project = PT AND labels = "AndiSDK_Issue_Q3" AND resolutiondate >= "2026-07-01" AND resolutiondate <= "2026-12-31"';
             const andiSdkIssues = await searchIssues(config, customAndiSdkJqlQ3);
             setPiPlanningAndiSdkIssuesQ3(andiSdkIssues);
           } catch (err) {
@@ -2466,16 +2640,16 @@ export default function App() {
         (async () => {
           try {
             const noRegressionJqlQ3 =
-              'cf[10900] = "System Test IPBasis25" AND updated >= "2026-06-26" AND updated <= "2026-09-26"';
+              'project = PT AND updated >= "2026-07-01" AND updated <= "2026-12-31"';
             const allCandidates = await searchIssues(config, noRegressionJqlQ3, ["changelog"]);
             const filtered = allCandidates.filter((i) => {
               if (!i || !i.fields) return false;
-              const val = i.fields.customfield_10900 as any;
+              const val = i.fields.customfield_10108 as any;
               const contextVal =
                 typeof val === "object" && val !== null
-                  ? val.value || val.name || val.id
+                  ? val?.value || val?.name || val?.id
                   : val;
-              if (contextVal !== "System Test IPBasis25") return false;
+              if (contextVal !== "projet_test") return false;
 
               const histories = i.changelog?.histories || [];
               return histories.some((h) => {
@@ -2487,7 +2661,7 @@ export default function App() {
 
                 return h.items.some(
                   (item) =>
-                    (item.field === "customfield_15300" ||
+                    (item.field === "customfield_10109" ||
                       item.field?.toLowerCase() === "regression") &&
                     item.fromString?.trim().toUpperCase() === "YES" &&
                     item.toString?.trim().toUpperCase() === "NO",
@@ -2524,22 +2698,24 @@ export default function App() {
         (async () => {
           try {
             const depJql =
-              'project IN (TEF, HOPE, CIP) AND cf[10900] = "System Test IPBasis25" AND labels in (Dep_Hope_Q2, Dep_CIP_Q2, Dep_TEF_Q2)';
+              'project = PT AND labels in (Dep_PT_Q2)';
             const depIssues = await searchIssues(config, depJql);
             const tef = depIssues.filter(
               (issue) =>
-                issue.key.startsWith("TEF-") &&
-                issue.fields.labels?.includes("Dep_TEF_Q2"),
+                issue.key.startsWith("PT-") &&
+                (issue.fields.labels?.includes("Dep_PT_Q2") || issue.fields.labels?.includes("Dep_PT_Q2")),
             );
             const hope = depIssues.filter(
               (issue) =>
-                issue.key.startsWith("HOPE-") &&
-                issue.fields.labels?.includes("Dep_Hope_Q2"),
+                issue.key.startsWith("PT-") &&
+                (issue.fields.labels?.includes("Dep_PT_Q2") ||
+                  issue.fields.labels?.includes("Dep_PT_Q2")),
             );
             const cip = depIssues.filter(
               (issue) =>
-                issue.key.startsWith("CIP-") &&
-                issue.fields.labels?.includes("Dep_CIP_Q2"),
+                issue.key.startsWith("PT-") &&
+                (issue.fields.labels?.includes("Dep_PT_Q2") ||
+                  issue.fields.labels?.includes("Dep_PT_Q2")),
             );
 
             setPiPlanningDepTefIssues(tef);
@@ -2573,23 +2749,25 @@ export default function App() {
   useEffect(() => {
     if (config) {
       fetchData(false); // Initial load or project switch is NOT silent
-      const interval = setInterval(() => fetchData(true), 2 * 60 * 1000); // 2 min refresh is silent
+      const interval = setInterval(() => {
+        // Ne pas couper une analyse RAG / chat en cours, ni recharger pendant la page Qwen
+        if (aiBusyRef.current) {
+          console.log("⏸️ Auto-sync ignoré: analyse/chat Qwen en cours");
+          return;
+        }
+        if (viewRef.current === "qwen_analysis" || viewRef.current === "ai_assistant") {
+          console.log("⏸️ Auto-sync ignoré: page IA active");
+          return;
+        }
+        fetchData(true);
+      }, 2 * 60 * 1000); // 2 min refresh is silent
       return () => clearInterval(interval);
     }
   }, [config, selectedProjectKey]);
 
   // Derived Filters
   const filteredIssuesForAnalysis = useMemo(() => {
-    // Filter by the project's context (e.g. "System Test IPBasis25")
-    const base = allIssues.filter((i) => {
-      if (!i || !i.fields) return false;
-      const val = i.fields.customfield_10900;
-      const contextVal =
-        typeof val === "object" && val !== null
-          ? val.value || val.name || val.id
-          : val;
-      return contextVal === selectedProject.context;
-    });
+    const base = allIssues.filter((i) => matchesProjectContext(i));
 
     if (analysisCompFilter === "All") return base;
     return base.filter((issue) =>
@@ -2633,11 +2811,12 @@ export default function App() {
   const missingEstimation = useMemo(
     () =>
       filteredIssuesForAnalysis.filter((i) => {
+        // Sprint PT = customfield_10020 (chez encadrant: 10500)
+        const sprintField =
+          i.fields.customfield_10020 ?? i.fields.customfield_10500;
         const hasSprint =
-          i.fields.customfield_10500 &&
-          (Array.isArray(i.fields.customfield_10500)
-            ? i.fields.customfield_10500.length > 0
-            : true);
+          sprintField &&
+          (Array.isArray(sprintField) ? sprintField.length > 0 : true);
         return hasSprint && !isEstimated(i);
       }),
     [filteredIssuesForAnalysis],
@@ -2655,7 +2834,7 @@ export default function App() {
     [filteredIssuesForAnalysis],
   );
 
-  // TEF Specific Metrics
+  // PT Specific Metrics
   const isInTefRange = useCallback(
     (dateStr: string | null | undefined) => {
       if (!dateStr) return false;
@@ -2889,9 +3068,9 @@ export default function App() {
         .sort((a, b) => b.value - a.value);
     };
 
-    const tefIssues = filterByProj(linkedIssuesDataQ2, "TEF");
-    const hopeIssues = filterByProj(linkedIssuesDataQ2, "HOPE");
-    const cipIssues = filterByProj(linkedIssuesDataQ2, "CIP");
+    const tefIssues = filterByProj(linkedIssuesDataQ2, "PT");
+    const hopeIssues = filterByProj(linkedIssuesDataQ2, "PT");
+    const cipIssues = filterByProj(linkedIssuesDataQ2, "PT");
 
     return {
       tef: {
@@ -2995,9 +3174,9 @@ export default function App() {
         .sort((a, b) => b.value - a.value);
     };
 
-    const tefIssues = filterByProj(linkedIssuesDataQ3, "TEF");
-    const hopeIssues = filterByProj(linkedIssuesDataQ3, "HOPE");
-    const cipIssues = filterByProj(linkedIssuesDataQ3, "CIP");
+    const tefIssues = filterByProj(linkedIssuesDataQ3, "PT");
+    const hopeIssues = filterByProj(linkedIssuesDataQ3, "PT");
+    const cipIssues = filterByProj(linkedIssuesDataQ3, "PT");
 
     return {
       tef: {
@@ -3023,21 +3202,13 @@ export default function App() {
 
   const tefFilteredIssues = useMemo(() => {
     return allIssues.filter((i) => {
-      if (!i || !i.fields) return false;
-      // Filter by the project's context (e.g. "System Test IPBasis25")
-      const val = i.fields.customfield_10900;
-      const contextVal =
-        typeof val === "object" && val !== null
-          ? val.value || val.name || val.id
-          : val;
-      if (contextVal !== selectedProject.context) return false;
+      if (!matchesProjectContext(i)) return false;
 
       const resDate =
         i.fields.resolutiondate ||
         (i.fields.status?.statusCategory?.name === "Done"
           ? i.fields.updated
           : null);
-      // Use resolution date if available, otherwise fallback to updated date for current/active context
       const dateToFilterBy = resDate || i.fields.updated;
       return isInTefRange(dateToFilterBy);
     });
@@ -3074,17 +3245,9 @@ export default function App() {
   const confirmedRegressions = useMemo(
     () =>
       tefFilteredIssues.filter((i) => {
-        const regField = i.fields.customfield_15300;
-        const val =
-          typeof regField === "object" && regField !== null
-            ? regField.value || regField.name || regField.id
-            : regField;
-        const isRegression = val?.toString().trim().toUpperCase() === "YES";
-
-        // Check for Resolution name "Resolved"
+        const isRegression = getRegressionValue(i) === "YES";
         const resName = i.fields.resolution?.name?.trim().toUpperCase();
-        const isResolved = resName === "RESOLVED";
-
+        const isResolved = resName === "RESOLVED" || resName === "DONE";
         return isRegression && isResolved;
       }),
     [tefFilteredIssues],
@@ -3093,19 +3256,15 @@ export default function App() {
   const potentialRegressions = useMemo(
     () =>
       tefFilteredIssues.filter((i) => {
-        const regField = i.fields.customfield_15300;
-        const val =
-          typeof regField === "object" && regField !== null
-            ? regField.value || regField.name || regField.id
-            : regField;
-        const isRegression = val?.toString().trim().toUpperCase() === "YES";
-
-        // Resolution name check
+        const isRegression = getRegressionValue(i) === "YES";
         const resName = i.fields.resolution?.name?.trim().toUpperCase();
-
-        // Potential: is a regression but not strictly "Resolved" and not strictly in the rejected list
         const isRejected = resName && REJECTED_RESOLUTIONS.includes(resName);
-        return isRegression && resName !== "RESOLVED" && !isRejected;
+        return (
+          isRegression &&
+          resName !== "RESOLVED" &&
+          resName !== "DONE" &&
+          !isRejected
+        );
       }),
     [tefFilteredIssues],
   );
@@ -3117,7 +3276,8 @@ export default function App() {
         const hasTag = histories.some((h) =>
           h.items.some(
             (item) =>
-              (item.field === "customfield_15300" ||
+              (item.field === "customfield_10109" ||
+                item.field === "customfield_15300" ||
                 item.field?.toLowerCase() === "regression") &&
               item.fromString?.trim().toUpperCase() === "YES" &&
               item.toString?.trim().toUpperCase() === "NO",
@@ -3466,12 +3626,12 @@ export default function App() {
       if (!dateStr || !isInTefRange(dateStr)) return;
 
       // Filter by specific project as requested
-      const projectField = issue.fields.customfield_10900;
+      const projectField = issue.fields.customfield_10108;
       const projectVal =
         typeof projectField === "object" && projectField !== null
           ? projectField.value || projectField.name || projectField.id
           : projectField;
-      if (projectVal !== "System Test IPBasis25") return;
+      if (projectVal !== "projet_test") return;
 
       const dateObj = new Date(dateStr);
       const monthKey = `${dateObj.getFullYear()}-${String(dateObj.getMonth() + 1).padStart(2, "0")}`;
@@ -3705,15 +3865,15 @@ export default function App() {
   };
 
   const unplannedTefResolutionData = useMemo(
-    () => getStreamUnplannedData("TEF-"),
+    () => getStreamUnplannedData("PT-"),
     [unplannedInfraIssuesActive],
   );
   const unplannedHopeResolutionData = useMemo(
-    () => getStreamUnplannedData("HOPE-"),
+    () => getStreamUnplannedData("PT-"),
     [unplannedInfraIssuesActive],
   );
   const unplannedCipResolutionData = useMemo(
-    () => getStreamUnplannedData("CIP-"),
+    () => getStreamUnplannedData("PT-"),
     [unplannedInfraIssuesActive],
   );
 
@@ -4182,9 +4342,7 @@ export default function App() {
     );
 
     const projectMeta = [
-      { key: "TEF", fill: "#3B82F6", softClass: "from-blue-50 to-white border-blue-100 text-blue-700" },
-      { key: "CIP", fill: "#06B6D4", softClass: "from-cyan-50 to-white border-cyan-100 text-cyan-700" },
-      { key: "HOPE", fill: "#F43F5E", softClass: "from-rose-50 to-white border-rose-100 text-rose-700" },
+      { key: "PT", fill: "#3B82F6", softClass: "from-blue-50 to-white border-blue-100 text-blue-700" },
     ];
     const getProjectIssues = (issues: JiraIssue[], projectKey: string) =>
       issues.filter((issue) =>
@@ -4429,12 +4587,8 @@ export default function App() {
     issues.forEach((issue) => {
       if (!issue || !issue.key) return;
       const keyUpper = issue.key.toUpperCase();
-      if (keyUpper.startsWith("TEF-")) {
+      if (keyUpper.startsWith("PT-")) {
         tefCount++;
-      } else if (keyUpper.startsWith("HOPE-")) {
-        hopeCount++;
-      } else if (keyUpper.startsWith("CIP-")) {
-        ciCount++;
       } else {
         otherProjectCount++;
       }
@@ -4443,26 +4597,10 @@ export default function App() {
     const projectData = [];
     if (tefCount > 0) {
       projectData.push({
-        name: "TEF",
+        name: "PT",
         value: tefCount,
         percentage: total > 0 ? parseFloat(((tefCount / total) * 100).toFixed(1)) : 0,
         fill: "#0EA5E9", // sky-500
-      });
-    }
-    if (ciCount > 0) {
-      projectData.push({
-        name: "CI",
-        value: ciCount,
-        percentage: total > 0 ? parseFloat(((ciCount / total) * 100).toFixed(1)) : 0,
-        fill: "#6366F1", // indigo-500
-      });
-    }
-    if (hopeCount > 0) {
-      projectData.push({
-        name: "HOPE",
-        value: hopeCount,
-        percentage: total > 0 ? parseFloat(((hopeCount / total) * 100).toFixed(1)) : 0,
-        fill: "#F43F5E", // rose-500
       });
     }
     if (otherProjectCount > 0) {
@@ -4561,7 +4699,7 @@ export default function App() {
   const uniqueExplorerProjectFields = useMemo(() => {
     const values = new Set<string>();
     allIssues.forEach((issue) => {
-      const val = issue?.fields?.customfield_10900;
+      const val = issue?.fields?.customfield_10108;
       if (val) {
         const name =
           typeof val === "object" && val !== null
@@ -4591,7 +4729,7 @@ export default function App() {
         );
       let projectFieldMatch = true;
       if (selectedExplorerProjectField !== "All") {
-        const val = issue.fields?.customfield_10900;
+        const val = issue.fields?.customfield_10108;
         const name =
           typeof val === "object" && val !== null
             ? val.value || val.name || val.id
@@ -4623,7 +4761,7 @@ export default function App() {
         issue.fields.resolution?.name === "Unresolved";
       let matchesProjectField = true;
       if (selectedExplorerProjectField !== "All") {
-        const val = issue.fields?.customfield_10900;
+        const val = issue.fields?.customfield_10108;
         const name =
           typeof val === "object" && val !== null
             ? val.value || val.name || val.id
@@ -4741,7 +4879,7 @@ export default function App() {
       // 2. key ASC
       const keyA = a.key;
       const keyB = b.key;
-      // Numeric sort for keys like TEF-1, TEF-2, TEF-10
+      // Numeric sort for keys like PT-1, PT-2, PT-10
       const keyCompare = keyA.localeCompare(keyB, undefined, {
         numeric: true,
         sensitivity: "base",
@@ -4833,12 +4971,12 @@ export default function App() {
           (c: any) => c.name === selectedPiPlanningComp,
         );
 
-      const val = issue.fields?.customfield_10900;
+      const val = issue.fields?.customfield_10108;
       const name =
         typeof val === "object" && val !== null
           ? val.value || val.name || val.id
           : val;
-      const projectFieldMatch = name?.toString().trim() === "System Test IPBasis25";
+      const projectFieldMatch = name?.toString().trim() === "projet_test";
 
       return sprintMatch && componentMatch && projectFieldMatch;
     });
@@ -5063,19 +5201,19 @@ export default function App() {
 
     return {
       resolved: {
-        tef: filterByProj(piPlanningResolvedAllIssuesActive, "TEF"),
-        hope: filterByProj(piPlanningResolvedAllIssuesActive, "HOPE"),
-        cip: filterByProj(piPlanningResolvedAllIssuesActive, "CIP"),
+        tef: filterByProj(piPlanningResolvedAllIssuesActive, "PT"),
+        hope: filterByProj(piPlanningResolvedAllIssuesActive, "PT"),
+        cip: filterByProj(piPlanningResolvedAllIssuesActive, "PT"),
       },
       rejected: {
-        tef: filterByProj(piPlanningRejectedIssuesActive, "TEF"),
-        hope: filterByProj(piPlanningRejectedIssuesActive, "HOPE"),
-        cip: filterByProj(piPlanningRejectedIssuesActive, "CIP"),
+        tef: filterByProj(piPlanningRejectedIssuesActive, "PT"),
+        hope: filterByProj(piPlanningRejectedIssuesActive, "PT"),
+        cip: filterByProj(piPlanningRejectedIssuesActive, "PT"),
       },
       created: {
-        tef: filterByProj(piPlanningTotalCreatedIssuesActive, "TEF"),
-        hope: filterByProj(piPlanningTotalCreatedIssuesActive, "HOPE"),
-        cip: filterByProj(piPlanningTotalCreatedIssuesActive, "CIP"),
+        tef: filterByProj(piPlanningTotalCreatedIssuesActive, "PT"),
+        hope: filterByProj(piPlanningTotalCreatedIssuesActive, "PT"),
+        cip: filterByProj(piPlanningTotalCreatedIssuesActive, "PT"),
       },
     };
   }, [
@@ -5298,7 +5436,7 @@ export default function App() {
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             transition={{ delay: 0.2 }}
-            className="text-slate-400 font-medium text-lg"
+            className="text-slate-400 font-medium text-lg dark:text-slate-300"
           >
             Please wait...
           </motion.p>
@@ -5318,12 +5456,12 @@ export default function App() {
   }
 
   return (
-    <div className="flex h-screen bg-[#F8FAFC] text-slate-800 font-sans overflow-hidden transition-colors duration-300">
+    <div className="flex h-screen bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100 font-sans overflow-hidden transition-colors duration-300">
       {/* Sidebar */}
       <motion.aside
         initial={false}
         animate={{ width: isSidebarOpen ? 256 : 80 }}
-        className="bg-[#1E293B] flex flex-col z-50 overflow-hidden"
+        className="app-sidebar bg-[#1E293B] flex flex-col z-50 overflow-hidden"
       >
         <div className="p-6 flex items-center gap-3">
           <div className="w-10 h-10 bg-gradient-to-br from-blue-600 to-blue-400 rounded-xl flex items-center justify-center shrink-0 shadow-lg shadow-blue-500/20 border border-blue-400/30">
@@ -5349,7 +5487,7 @@ export default function App() {
 
         {isAdmin && (
           <div className="px-4 py-2 mb-2">
-            <label className="text-[10px] font-black text-slate-500 uppercase tracking-[0.2em] block mb-2 px-2">
+            <label className="text-[10px] font-black text-slate-500 uppercase tracking-[0.2em] block mb-2 px-2 dark:text-slate-300">
               Project Selection
             </label>
             <div className="space-y-1">
@@ -5361,14 +5499,14 @@ export default function App() {
                     "w-full flex items-center gap-3 px-3 py-2 rounded-lg transition-all",
                     selectedProjectKey === project.key
                       ? "bg-blue-600 text-white shadow-lg shadow-blue-500/20"
-                      : "text-slate-400 hover:bg-slate-800 hover:text-slate-200",
+                      : "text-slate-400 hover:bg-slate-800 hover:text-slate-200 dark:text-slate-300",
                   )}
                 >
                   <div
                     className={cn(
                       "w-2 h-2 rounded-full",
                       selectedProjectKey === project.key
-                        ? "bg-white"
+                        ? "bg-white dark:bg-slate-900"
                         : "bg-slate-600",
                     )}
                   />
@@ -5382,8 +5520,7 @@ export default function App() {
             </div>
           </div>
         )}
-
-        <nav className="flex-1 px-4 py-2 space-y-1">
+        <nav className="flex-1 px-4 py-2 space-y-1 overflow-y-auto">
           {isAdmin && (
             <SidebarItem
               active={view === "dashboard"}
@@ -5471,12 +5608,20 @@ export default function App() {
               />
             </>
           )}
+          
           <div className="pt-1 mt-1 border-t border-slate-700/50">
             <SidebarItem
               active={view === "ai_assistant"}
               onClick={() => setView("ai_assistant")}
               icon={MessageCircle}
               label="AI Assistant"
+              expanded={isSidebarOpen}
+            />
+            <SidebarItem
+              active={view === "qwen_analysis"}
+              onClick={() => setView("qwen_analysis")}
+              icon={BrainCircuit}
+              label="Qwen Analysis"
               expanded={isSidebarOpen}
             />
           </div>
@@ -5486,13 +5631,13 @@ export default function App() {
           <div className="p-4 border-t border-slate-700">
             <div className="flex items-center gap-2 mb-3">
               <div className="w-2 h-2 rounded-full bg-green-400"></div>
-              <span className="text-[10px] text-slate-400 font-mono uppercase">
+              <span className="text-[10px] text-slate-400 font-mono uppercase dark:text-slate-300">
                 {selectedProject.key} CONNECTED
               </span>
             </div>
             <button
               onClick={() => setView("settings")}
-              className="block text-xs text-slate-400 hover:text-white transition-colors"
+              className="block text-xs text-slate-400 hover:text-white transition-colors dark:text-slate-300"
             >
               Settings & Connection
             </button>
@@ -5503,51 +5648,54 @@ export default function App() {
       {/* Main Content */}
       <main className="flex-1 flex flex-col overflow-hidden">
         {/* Header */}
-        <header className="h-16 bg-white border-b flex items-center justify-between px-8 shrink-0">
+        <header className="h-16 bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between px-8 shrink-0 transition-colors">
           <div className="flex items-center gap-3">
             {view === "dashboard" && (
-              <LayoutDashboard size={20} className="text-blue-600" />
+              <LayoutDashboard size={20} className="text-blue-600 dark:text-blue-400" />
             )}
             {view === "carryover" && (
-              <RefreshCw size={20} className="text-blue-600" />
+              <RefreshCw size={20} className="text-blue-600 dark:text-blue-400" />
             )}
             {view === "backlog" && (
-              <AlertOctagon size={20} className="text-blue-600" />
+              <AlertOctagon size={20} className="text-blue-600 dark:text-blue-400" />
             )}
             {view === "estimation" && (
-              <HelpCircle size={20} className="text-blue-600" />
+              <HelpCircle size={20} className="text-blue-600 dark:text-blue-400" />
             )}
-            {view === "old" && <Clock size={20} className="text-blue-600" />}
+            {view === "old" && <Clock size={20} className="text-blue-600 dark:text-blue-400" />}
             {view === "tef_metrics" && (
-              <BarChartIcon size={20} className="text-blue-600" />
+              <BarChartIcon size={20} className="text-blue-600 dark:text-blue-400" />
             )}
             {view === "pi_planning" && (
-              <BrainCircuit size={20} className="text-blue-600" />
+              <BrainCircuit size={20} className="text-blue-600 dark:text-blue-400" />
             )}
             {view === "pi_planning_analysis" && (
-              <ClipboardList size={20} className="text-blue-600" />
+              <ClipboardList size={20} className="text-blue-600 dark:text-blue-400" />
             )}
             {view === "rejection_analysis" && (
-              <ClipboardList size={20} className="text-blue-600" />
+              <ClipboardList size={20} className="text-blue-600 dark:text-blue-400" />
             )}
             {view === "sprints_analysis" && (
-              <Layers size={20} className="text-blue-600" />
+              <Layers size={20} className="text-blue-600 dark:text-blue-400" />
             )}
             {view === "sprint_explorer" && (
-              <Layers size={20} className="text-blue-600" />
+              <Layers size={20} className="text-blue-600 dark:text-blue-400" />
             )}
             {view === "sprint_planning" && (
-              <Calendar size={20} className="text-blue-600" />
+              <Calendar size={20} className="text-blue-600 dark:text-blue-400" />
             )}
             {view === "settings" && (
-              <Settings size={20} className="text-blue-600" />
+              <Settings size={20} className="text-blue-600 dark:text-blue-400" />
             )}
             {view === "ai_assistant" && (
-              <MessageCircle size={20} className="text-blue-600" />
+              <MessageCircle size={20} className="text-blue-600 dark:text-blue-400" />
+            )}
+            {view === "qwen_analysis" && (
+              <BrainCircuit size={20} className="text-blue-600 dark:text-blue-400" />
             )}
             <h2
               id="view-title"
-              className="text-lg font-bold text-slate-800 capitalize tracking-tight"
+              className="text-lg font-bold text-slate-800 dark:text-slate-100 capitalize tracking-tight"
             >
               {view === "tef_metrics"
                 ? `${selectedProject.label} Metrics`
@@ -5573,10 +5721,24 @@ export default function App() {
                               ? "Connection Settings"
                               : view === "old"
                                 ? "Old ticket"
+                                : view === "qwen_analysis"
+                                  ? "Qwen Analysis"
+                                : view === "ai_assistant"
+                                  ? "AI Assistant"
                                 : view.replace("_", " ")}
             </h2>
           </div>
           <div className="flex items-center gap-3">
+            <button
+              type="button"
+              onClick={() => setIsDarkMode((v) => !v)}
+              title={isDarkMode ? "Passer en thème clair" : "Passer en thème sombre"}
+              aria-label={isDarkMode ? "Activer le thème clair" : "Activer le thème sombre"}
+              className="flex items-center gap-2 px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-100 hover:bg-slate-50 dark:hover:bg-slate-700 transition-all active:scale-95 cursor-pointer shrink-0 text-[11px] font-bold"
+            >
+              {isDarkMode ? <Sun size={14} className="text-amber-400" /> : <Moon size={14} className="text-indigo-600" />}
+              <span className="hidden sm:inline">{isDarkMode ? "Light" : "Dark"}</span>
+            </button>
             {isNotificationsSupported && (
               <button
                 onClick={requestNotificationPermission}
@@ -5618,10 +5780,20 @@ export default function App() {
             {lastRefreshed && (
               <div className="flex items-center gap-2 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl px-3 py-1.5 text-[11px] font-medium text-slate-500 dark:text-slate-400 shrink-0">
                 <span className="relative flex h-2 w-2">
-                  <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
-                  <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500"></span>
+                  {view === "qwen_analysis" || view === "ai_assistant" ? (
+                    <span className="relative inline-flex rounded-full h-2 w-2 bg-amber-500"></span>
+                  ) : (
+                    <>
+                      <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
+                      <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500"></span>
+                    </>
+                  )}
                 </span>
-                <span>Auto-syncing (2m)</span>
+                <span>
+                  {view === "qwen_analysis" || view === "ai_assistant"
+                    ? "Auto-sync paused (IA)"
+                    : "Auto-syncing (2m)"}
+                </span>
                 <span className="text-slate-300 dark:text-slate-700 font-bold">•</span>
                 <span>Last sync: {lastRefreshed.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</span>
               </div>
@@ -5641,7 +5813,7 @@ export default function App() {
 
         <div
           id="main-scroll-container"
-          className="flex-1 overflow-y-auto p-6 flex flex-col gap-6"
+          className="flex-1 overflow-y-auto p-6 flex flex-col gap-6 bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 transition-colors"
         >
           <AnimatePresence>
             {!isNotificationPromptDismissed && notificationPermission === "default" && (
@@ -5682,7 +5854,7 @@ export default function App() {
             )}
           </AnimatePresence>
 
-          <section className={cn("animate-in fade-in slide-in-from-bottom-4 duration-500", view === "ai_assistant" ? "flex-1 flex flex-col" : "space-y-6")}>
+          <section className={cn("animate-in fade-in slide-in-from-bottom-4 duration-500", view === "ai_assistant" ? "flex-1 flex flex-col min-h-0" : "space-y-6")}>
             {stickyMetric && (
               <motion.div
                 initial={{ opacity: 0, scale: 0.95 }}
@@ -5709,7 +5881,7 @@ export default function App() {
                       <h3 className="text-white font-black text-xl tracking-tight">
                         {stickyMetric.type} Analysis
                       </h3>
-                      <p className="text-slate-400 text-xs font-mono uppercase tracking-widest">
+                      <p className="text-slate-400 text-xs font-mono uppercase tracking-widest dark:text-slate-300">
                         {stickyMetric.month} •{" "}
                         {stickyMetric.issues?.length || 0} Tickets
                       </p>
@@ -5717,7 +5889,7 @@ export default function App() {
                   </div>
                   <button
                     onClick={() => setStickyMetric(null)}
-                    className="p-2 text-slate-400 hover:text-white hover:bg-slate-800 rounded-xl transition-all"
+                    className="p-2 text-slate-400 hover:text-white hover:bg-slate-800 rounded-xl transition-all dark:text-slate-300"
                   >
                     <CloseIcon size={20} />
                   </button>
@@ -5760,16 +5932,16 @@ export default function App() {
                 <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-4">
                   <StatCard
                     title="Carry-over Rate"
-                    value={`${Math.round((carryOverData.length / (allIssues.length || 1)) * 100)}%`}
+                    value={`${Math.round((carryOverData.length / (filteredIssuesForAnalysis.length || 1)) * 100)}%`}
                     icon={RefreshCw}
                     color="bg-orange-400"
-                    trend="↑ 4.1%"
-                    trendColor="text-red-500"
                     onClick={() => setView("carryover")}
                     progress={Math.min(
                       100,
                       Math.round(
-                        (carryOverData.length / (allIssues.length || 1)) * 100,
+                        (carryOverData.length /
+                          (filteredIssuesForAnalysis.length || 1)) *
+                          100,
                       ),
                     )}
                   />
@@ -5783,9 +5955,11 @@ export default function App() {
                     onClick={() => setView("backlog")}
                     progress={Math.min(
                       100,
-                      (criticalBacklog.length / (allIssues.length || 1)) *
-                        100 *
-                        5,
+                      Math.round(
+                        (criticalBacklog.length /
+                          (filteredIssuesForAnalysis.length || 1)) *
+                          100,
+                      ),
                     )}
                   />
                   <StatCard
@@ -5793,12 +5967,16 @@ export default function App() {
                     value={missingEstimation.length}
                     icon={HelpCircle}
                     color="bg-blue-500"
-                    trend="Tickets"
+                    trend="In sprint, no SP"
                     trendColor="text-slate-400"
                     onClick={() => setView("estimation")}
-                    progress={Math.round(
-                      (missingEstimation.length / (allIssues.length || 1)) *
-                        100,
+                    progress={Math.min(
+                      100,
+                      Math.round(
+                        (missingEstimation.length /
+                          (filteredIssuesForAnalysis.length || 1)) *
+                          100,
+                      ),
                     )}
                   />
                   <StatCard
@@ -5813,35 +5991,37 @@ export default function App() {
                     }
                     icon={Clock}
                     color="bg-red-700"
-                    trend="DANGER"
+                    trend="Open >90d"
                     trendColor="text-red-600 font-bold"
                     onClick={() => setView("old")}
                     progress={Math.min(
                       100,
-                      (oldTickets.filter(
-                        (i) =>
-                          (Date.now() - new Date(i.fields.created).getTime()) /
-                            (1000 * 3600 * 24) >
-                          90,
-                      ).length /
-                        (allIssues.length || 1)) *
-                        100 *
-                        2,
+                      Math.round(
+                        (oldTickets.filter(
+                          (i) =>
+                            (Date.now() -
+                              new Date(i.fields.created).getTime()) /
+                              (1000 * 3600 * 24) >
+                            90,
+                        ).length /
+                          (filteredIssuesForAnalysis.length || 1)) *
+                          100,
+                      ),
                     )}
                   />
                   <Card className="bg-slate-100 border-dashed border-slate-300 p-4">
-                    <p className="text-[10px] font-bold text-slate-500 uppercase mb-2">
+                    <p className="text-[10px] font-bold text-slate-500 uppercase mb-2 dark:text-slate-300">
                       Project Context
                     </p>
                     <div className="space-y-1">
                       <div className="flex justify-between text-[11px]">
-                        <span className="text-slate-400">Key:</span>{" "}
+                        <span className="text-slate-400 dark:text-slate-300">Key:</span>{" "}
                         <span className="font-mono font-bold">
                           {selectedProject.key}
                         </span>
                       </div>
                       <div className="flex justify-between text-[11px]">
-                        <span className="text-slate-400">Context:</span>{" "}
+                        <span className="text-slate-400 dark:text-slate-300">Context:</span>{" "}
                         <span className="font-mono text-[9px] font-bold truncate">
                           {selectedProject.context}
                         </span>
@@ -5856,7 +6036,16 @@ export default function App() {
                     value={noRegressionIssues.length}
                     icon={ArrowDown}
                     color="bg-emerald-500"
+                    trend="Regression = No"
                     onClick={() => setView("tef_metrics")}
+                    progress={Math.min(
+                      100,
+                      Math.round(
+                        (noRegressionIssues.length /
+                          (tefFilteredIssues.length || 1)) *
+                          100,
+                      ),
+                    )}
                   />
                   <StatCard
                     title={`Rejected tickets ${selectedProject.label}`}
@@ -5864,6 +6053,14 @@ export default function App() {
                     icon={XCircle}
                     color="bg-zinc-500"
                     onClick={() => setView("tef_metrics")}
+                    progress={Math.min(
+                      100,
+                      Math.round(
+                        (rejectedIssues.length /
+                          (tefFilteredIssues.length || 1)) *
+                          100,
+                      ),
+                    )}
                   />
                   <StatCard
                     title={`Unplanned tickets ${selectedProject.label}`}
@@ -5871,20 +6068,54 @@ export default function App() {
                     icon={BrainCircuit}
                     color="bg-purple-500"
                     onClick={() => setView("tef_metrics")}
+                    progress={Math.min(
+                      100,
+                      Math.round(
+                        (unplannedIssues.length /
+                          (tefFilteredIssues.length || 1)) *
+                          100,
+                      ),
+                    )}
                   />
                   <StatCard
                     title="Potential Regressions"
                     value={potentialRegressions.length}
                     icon={AlertTriangle}
                     color="bg-orange-500"
+                    trend="Yes + still open"
                     onClick={() => setView("tef_metrics")}
+                    progress={Math.min(
+                      100,
+                      Math.round(
+                        (potentialRegressions.length /
+                          (Math.max(
+                            1,
+                            potentialRegressions.length +
+                              confirmedRegressions.length,
+                          ))) *
+                          100,
+                      ),
+                    )}
                   />
                   <StatCard
                     title={`Confirmed Regression ${selectedProject.label}`}
                     value={confirmedRegressions.length}
                     icon={AlertOctagon}
                     color="bg-red-600"
+                    trend="Yes + Done"
                     onClick={() => setView("tef_metrics")}
+                    progress={Math.min(
+                      100,
+                      Math.round(
+                        (confirmedRegressions.length /
+                          (Math.max(
+                            1,
+                            potentialRegressions.length +
+                              confirmedRegressions.length,
+                          ))) *
+                          100,
+                      ),
+                    )}
                   />
                 </div>
 
@@ -5895,8 +6126,8 @@ export default function App() {
                   >
                     <div className="overflow-x-auto flex-1 h-[400px]">
                       <table className="w-full text-left border-collapse">
-                        <thead className="sticky top-0 bg-slate-50 border-b">
-                          <tr className="text-[10px] text-slate-500 uppercase tracking-wider font-bold">
+                        <thead className="sticky top-0 bg-slate-50 border-b dark:bg-slate-900">
+                          <tr className="text-[10px] text-slate-500 uppercase tracking-wider font-bold dark:text-slate-300">
                             <th className="px-4 py-3">Ticket</th>
                             <th className="px-4 py-3">Summary</th>
                             <th className="px-4 py-3 text-center">Risk</th>
@@ -5904,7 +6135,7 @@ export default function App() {
                             <th className="px-4 py-3 text-right">Transfers</th>
                           </tr>
                         </thead>
-                        <tbody className="text-sm divide-y divide-slate-100">
+                        <tbody className="text-sm divide-y divide-slate-100 dark:divide-slate-800">
                           {carryOverData.slice(0, 10).map((co) => (
                             <tr
                               key={co.issue.id}
@@ -5939,7 +6170,7 @@ export default function App() {
                                   )}
                                 ></span>
                               </td>
-                              <td className="px-4 py-3 text-xs text-slate-500">
+                              <td className="px-4 py-3 text-xs text-slate-500 dark:text-slate-300">
                                 {co.history.join(" → ")}
                               </td>
                               <td className="px-4 py-3 text-right font-bold">
@@ -5961,13 +6192,13 @@ export default function App() {
                       <div className="flex items-center gap-6 mb-6">
                         <div className="relative w-24 h-24 rounded-full border-[10px] border-blue-500 flex items-center justify-center">
                           <div
-                            className="absolute inset-0 border-[10px] border-slate-100 rounded-full opacity-100"
+                            className="absolute inset-0 border-[10px] border-slate-100 rounded-full opacity-100 dark:border-slate-800"
                             style={{
                               clipPath:
                                 "polygon(0 0, 100% 0, 100% 100%, 0 100%)",
                             }}
                           ></div>
-                          <span className="text-sm font-bold text-slate-800">
+                          <span className="text-sm font-bold text-slate-800 dark:text-slate-100">
                             {Math.round(
                               ((allIssues.length - missingEstimation.length) /
                                 (allIssues.length || 1)) *
@@ -5979,21 +6210,21 @@ export default function App() {
                         <div className="space-y-1">
                           <div className="flex items-center gap-2">
                             <div className="w-2 h-2 rounded-full bg-blue-500"></div>
-                            <span className="text-[11px] text-slate-600 font-medium">
+                            <span className="text-[11px] text-slate-600 font-medium dark:text-slate-300">
                               Estimated (
                               {allIssues.length - missingEstimation.length})
                             </span>
                           </div>
                           <div className="flex items-center gap-2">
                             <div className="w-2 h-2 rounded-full bg-slate-200"></div>
-                            <span className="text-[11px] text-slate-600 font-medium">
+                            <span className="text-[11px] text-slate-600 font-medium dark:text-slate-300">
                               Missing ({missingEstimation.length})
                             </span>
                           </div>
                         </div>
                       </div>
                       <div>
-                        <h4 className="text-[10px] font-bold text-slate-500 uppercase mb-3 tracking-widest">
+                        <h4 className="text-[10px] font-bold text-slate-500 uppercase mb-3 tracking-widest dark:text-slate-300">
                           Velocity Risk Score
                         </h4>
                         <div className="flex justify-between items-end h-16 gap-1">
@@ -6005,7 +6236,7 @@ export default function App() {
                           <div className="flex-1 bg-blue-900 h-10 rounded-t"></div>
                           <div className="flex-1 bg-slate-100 h-5 rounded-t"></div>
                         </div>
-                        <div className="flex justify-between mt-2 text-[10px] text-slate-400 font-mono">
+                        <div className="flex justify-between mt-2 text-[10px] text-slate-400 font-mono dark:text-slate-300">
                           <span>RC18</span>
                           <span>RC20</span>
                           <span>RC21</span>
@@ -6019,8 +6250,8 @@ export default function App() {
 
             {view === "carryover" && (
               <div className="space-y-6">
-                <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-sm flex items-center gap-4">
-                  <span className="text-[9px] font-black text-slate-400 uppercase tracking-widest">
+                <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-sm flex items-center gap-4 dark:bg-slate-900 dark:border-slate-700">
+                  <span className="text-[9px] font-black text-slate-400 uppercase tracking-widest dark:text-slate-300">
                     Global Component Filter
                   </span>
                   <ComponentFilter
@@ -6032,7 +6263,7 @@ export default function App() {
                   <div className="overflow-x-auto">
                     <table className="w-full text-left border-collapse">
                       <thead>
-                        <tr className="border-b border-zinc-200 dark:border-zinc-800 text-zinc-500 uppercase text-[10px] font-bold tracking-widest">
+                        <tr className="border-b border-zinc-200 dark:border-zinc-800 text-zinc-500 uppercase text-[10px] font-bold tracking-widest dark:text-zinc-300">
                           <th className="pb-4 pt-2 px-2">Ticket</th>
                           <th className="pb-4 pt-2 px-2">Principal Summary</th>
                           <th className="pb-4 pt-2 px-2">Status</th>
@@ -6057,11 +6288,11 @@ export default function App() {
                                 {co.issue.key}
                               </a>
                             </td>
-                            <td className="py-4 px-2 text-sm max-w-[300px] truncate">
+                            <td className="py-4 px-2 text-sm max-w-[300px] truncate text-slate-800 dark:text-slate-100">
                               {co.issue.fields.summary}
                             </td>
                             <td className="py-4 px-2">
-                              <span className="px-2 py-1 bg-zinc-200 dark:bg-zinc-800 rounded text-[10px] font-bold uppercase tracking-wider">
+                              <span className="px-2 py-1 bg-zinc-200 dark:bg-zinc-700 text-zinc-800 dark:text-zinc-100 rounded text-[10px] font-bold uppercase tracking-wider">
                                 {co.issue.fields.status.name}
                               </span>
                             </td>
@@ -6069,20 +6300,20 @@ export default function App() {
                               <div className="flex items-center gap-1 overflow-hidden max-w-[200px]">
                                 {co.history.map((s, idx) => (
                                   <React.Fragment key={idx}>
-                                    <span className="text-[10px] text-zinc-500 whitespace-nowrap bg-zinc-100 dark:bg-zinc-800 px-1.5 py-0.5 rounded border border-zinc-200 dark:border-zinc-700">
+                                    <span className="text-[10px] text-zinc-500 whitespace-nowrap bg-zinc-100 dark:bg-zinc-800 px-1.5 py-0.5 rounded border border-zinc-200 dark:border-zinc-700 dark:text-zinc-300">
                                       {s.split(" ").pop()}
                                     </span>
                                     {idx < co.history.length - 1 && (
                                       <ChevronRight
                                         size={12}
-                                        className="text-zinc-600"
+                                        className="text-zinc-600 dark:text-zinc-300"
                                       />
                                     )}
                                   </React.Fragment>
                                 ))}
                               </div>
                             </td>
-                            <td className="py-4 px-2 text-sm font-bold">
+                            <td className="py-4 px-2 text-sm font-bold text-slate-800 dark:text-slate-100">
                               {co.transfers}
                             </td>
                             <td className="py-4 px-2 text-right">
@@ -6108,8 +6339,8 @@ export default function App() {
 
             {view === "backlog" && (
               <div className="space-y-6">
-                <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-sm flex items-center gap-4">
-                  <span className="text-[9px] font-black text-slate-400 uppercase tracking-widest">
+                <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-sm flex items-center gap-4 dark:bg-slate-900 dark:border-slate-700">
+                  <span className="text-[9px] font-black text-slate-400 uppercase tracking-widest dark:text-slate-300">
                     Global Component Filter
                   </span>
                   <ComponentFilter
@@ -6128,7 +6359,7 @@ export default function App() {
                       return (
                         <div
                           key={issue.id}
-                          className="p-4 rounded-xl border border-slate-200 bg-slate-50"
+                          className="p-4 rounded-xl border border-slate-200 bg-slate-50 dark:bg-slate-900 dark:border-slate-700"
                         >
                           <div className="flex justify-between items-start mb-3">
                             <a
@@ -6153,7 +6384,7 @@ export default function App() {
                           <p className="text-sm font-medium mb-4 line-clamp-2">
                             {issue.fields.summary}
                           </p>
-                          <div className="flex justify-between items-center text-xs text-slate-500">
+                          <div className="flex justify-between items-center text-xs text-slate-500 dark:text-slate-300">
                             <span>
                               {issue.fields.assignee?.displayName ||
                                 "Unassigned"}
@@ -6181,8 +6412,8 @@ export default function App() {
 
             {view === "estimation" && (
               <div className="space-y-6">
-                <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-sm flex items-center gap-4">
-                  <span className="text-[9px] font-black text-slate-400 uppercase tracking-widest">
+                <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-sm flex items-center gap-4 dark:bg-slate-900 dark:border-slate-700">
+                  <span className="text-[9px] font-black text-slate-400 uppercase tracking-widest dark:text-slate-300">
                     Global Component Filter
                   </span>
                   <ComponentFilter
@@ -6192,16 +6423,16 @@ export default function App() {
                 </div>
                 <Card title="Missing Estimation Analysis">
                   <div className="grid grid-cols-1 lg:grid-cols-4 gap-4 mb-8">
-                    <div className="p-4 bg-slate-50 border border-slate-100 rounded-xl">
-                      <p className="text-[10px] text-slate-400 mb-1 uppercase font-bold tracking-wider">
+                    <div className="p-4 bg-slate-50 border border-slate-100 rounded-xl dark:bg-slate-900 dark:border-slate-800">
+                      <p className="text-[10px] text-slate-400 mb-1 uppercase font-bold tracking-wider dark:text-slate-300">
                         Missing Estimates
                       </p>
                       <p className="text-2xl font-bold">
                         {missingEstimation.length}
                       </p>
                     </div>
-                    <div className="p-4 bg-slate-50 border border-slate-100 rounded-xl">
-                      <p className="text-[10px] text-slate-400 mb-1 uppercase font-bold tracking-wider">
+                    <div className="p-4 bg-slate-50 border border-slate-100 rounded-xl dark:bg-slate-900 dark:border-slate-800">
+                      <p className="text-[10px] text-slate-400 mb-1 uppercase font-bold tracking-wider dark:text-slate-300">
                         Coverage Rate
                       </p>
                       <p className="text-2xl font-bold">
@@ -6217,7 +6448,7 @@ export default function App() {
                   <div className="overflow-x-auto">
                     <table className="w-full text-left">
                       <thead>
-                        <tr className="border-b border-slate-200 text-slate-500 text-[10px] uppercase font-bold tracking-widest">
+                        <tr className="border-b border-slate-200 text-slate-500 text-[10px] uppercase font-bold tracking-widest dark:border-slate-700 dark:text-slate-300">
                           <th className="p-2">Key</th>
                           <th className="p-2">Summary</th>
                           <th className="p-2">Priority</th>
@@ -6225,7 +6456,7 @@ export default function App() {
                           <th className="p-2">Sprint</th>
                         </tr>
                       </thead>
-                      <tbody className="divide-y divide-slate-100">
+                      <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
                         {missingEstimation.map((issue) => (
                           <tr
                             key={issue.id}
@@ -6241,19 +6472,19 @@ export default function App() {
                                 {issue.key}
                               </a>
                             </td>
-                            <td className="p-2 text-sm text-slate-700">
+                            <td className="p-2 text-sm text-slate-700 dark:text-slate-200">
                               {issue.fields.summary}
                             </td>
                             <td className="p-2">
-                              <span className="text-[10px] font-bold uppercase px-2 py-0.5 bg-slate-100 text-slate-600 rounded">
+                              <span className="text-[10px] font-bold uppercase px-2 py-0.5 bg-slate-100 text-slate-600 rounded dark:text-slate-300">
                                 {issue.fields.priority.name}
                               </span>
                             </td>
-                            <td className="p-2 text-sm text-slate-600">
+                            <td className="p-2 text-sm text-slate-600 dark:text-slate-300">
                               {issue.fields.assignee?.displayName ||
                                 "Unassigned"}
                             </td>
-                            <td className="p-2 text-xs text-slate-400 italic">
+                            <td className="p-2 text-xs text-slate-400 italic dark:text-slate-300">
                               {issue.fields.sprint?.[0]?.name || "Backlog"}
                             </td>
                           </tr>
@@ -6267,8 +6498,8 @@ export default function App() {
 
             {view === "old" && (
               <div className="space-y-6">
-                <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-sm flex items-center gap-4">
-                  <span className="text-[9px] font-black text-slate-400 uppercase tracking-widest">
+                <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-sm flex items-center gap-4 dark:bg-slate-900 dark:border-slate-700">
+                  <span className="text-[9px] font-black text-slate-400 uppercase tracking-widest dark:text-slate-300">
                     Global Component Filter
                   </span>
                   <ComponentFilter
@@ -6280,7 +6511,7 @@ export default function App() {
                   <div className="overflow-x-auto">
                     <table className="w-full text-left">
                       <thead>
-                        <tr className="border-b border-slate-200 text-slate-500 text-[10px] font-bold uppercase tracking-widest">
+                        <tr className="border-b border-slate-200 text-slate-500 text-[10px] font-bold uppercase tracking-widest dark:border-slate-700 dark:text-slate-300">
                           <th className="p-2">Key</th>
                           <th className="p-2">Summary</th>
                           <th className="p-2">Priority</th>
@@ -6288,7 +6519,7 @@ export default function App() {
                           <th className="p-2 text-right">Risk Level</th>
                         </tr>
                       </thead>
-                      <tbody className="divide-y divide-slate-100">
+                      <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
                         {oldTickets
                           .sort(
                             (a, b) =>
@@ -6322,11 +6553,11 @@ export default function App() {
                                     {issue.key}
                                   </a>
                                 </td>
-                                <td className="p-2 text-sm text-slate-700">
+                                <td className="p-2 text-sm text-slate-700 dark:text-slate-200">
                                   {issue.fields.summary}
                                 </td>
                                 <td className="p-2">
-                                  <span className="text-[10px] font-bold uppercase px-2 py-1 rounded bg-slate-100/80 border border-slate-200 text-slate-600">
+                                  <span className="text-[10px] font-bold uppercase px-2 py-1 rounded bg-slate-100/80 border border-slate-200 text-slate-600 dark:border-slate-700 dark:text-slate-300">
                                     {issue.fields.priority.name}
                                   </span>
                                 </td>
@@ -6339,7 +6570,7 @@ export default function App() {
                                         ? "bg-red-100 text-red-700"
                                         : age > 60
                                           ? "bg-orange-50 text-orange-600"
-                                          : "bg-slate-100 text-slate-500",
+                                          : "bg-slate-100 text-slate-500 dark:text-slate-300",
                                     )}
                                   >
                                     {age > 90
@@ -6361,19 +6592,19 @@ export default function App() {
 
             {view === "tef_metrics" && (
               <div className="space-y-6">
-                <div className="flex flex-wrap items-center gap-6 bg-white p-4 rounded-2xl border border-slate-200 shadow-sm">
+                <div className="flex flex-wrap items-center gap-6 bg-white p-4 rounded-2xl border border-slate-200 shadow-sm dark:bg-slate-900 dark:border-slate-700">
                   <div className="flex items-center gap-3">
                     <div className="w-10 h-10 rounded-xl bg-blue-50 flex items-center justify-center text-blue-600">
                       <Calendar size={20} />
                     </div>
                     <div className="flex flex-col">
-                      <span className="text-[9px] font-black text-slate-400 uppercase tracking-widest">
+                      <span className="text-[9px] font-black text-slate-400 uppercase tracking-widest dark:text-slate-300">
                         Global Month
                       </span>
                       <select
                         value={tefGlobalMonth}
                         onChange={(e) => setTefGlobalMonth(e.target.value)}
-                        className="bg-transparent border-none text-[11px] font-bold uppercase p-0 outline-none focus:ring-0 cursor-pointer text-slate-700"
+                        className="bg-transparent border-none text-[11px] font-bold uppercase p-0 outline-none focus:ring-0 cursor-pointer text-slate-700 dark:text-slate-200"
                       >
                         <option value="All">All Time</option>
                         {/* Using unique months from allIssues instead of derived resolvedByPriorityData to ensure all months are available */}
@@ -6406,28 +6637,28 @@ export default function App() {
 
                   <div className="flex items-center gap-3">
                     <div className="flex flex-col">
-                      <span className="text-[9px] font-black text-slate-400 uppercase tracking-widest leading-none mb-1">
+                      <span className="text-[9px] font-black text-slate-400 uppercase tracking-widest leading-none mb-1 dark:text-slate-300">
                         Start Date
                       </span>
                       <input
                         type="date"
                         value={tefStartDate}
                         onChange={(e) => setTefStartDate(e.target.value)}
-                        className="bg-slate-50 border border-slate-200 text-[11px] font-bold p-1 rounded-lg outline-none focus:ring-1 focus:ring-blue-500 text-slate-700"
+                        className="bg-slate-50 border border-slate-200 text-[11px] font-bold p-1 rounded-lg outline-none focus:ring-1 focus:ring-blue-500 text-slate-700 dark:bg-slate-900 dark:border-slate-700 dark:text-slate-200"
                       />
                     </div>
                   </div>
 
                   <div className="flex items-center gap-3">
                     <div className="flex flex-col">
-                      <span className="text-[9px] font-black text-slate-400 uppercase tracking-widest leading-none mb-1">
+                      <span className="text-[9px] font-black text-slate-400 uppercase tracking-widest leading-none mb-1 dark:text-slate-300">
                         End Date
                       </span>
                       <input
                         type="date"
                         value={tefEndDate}
                         onChange={(e) => setTefEndDate(e.target.value)}
-                        className="bg-slate-50 border border-slate-200 text-[11px] font-bold p-1 rounded-lg outline-none focus:ring-1 focus:ring-blue-500 text-slate-700"
+                        className="bg-slate-50 border border-slate-200 text-[11px] font-bold p-1 rounded-lg outline-none focus:ring-1 focus:ring-blue-500 text-slate-700 dark:bg-slate-900 dark:border-slate-700 dark:text-slate-200"
                       />
                     </div>
                   </div>
@@ -6447,52 +6678,52 @@ export default function App() {
                         <RefreshCw size={12} /> Reset Timeline
                       </button>
                     )}
-                    <div className="text-[9px] font-black text-slate-400 uppercase tracking-widest bg-slate-100 px-3 py-1.5 rounded-full border border-slate-200">
+                    <div className="text-[9px] font-black text-slate-500 uppercase tracking-widest bg-slate-100 px-3 py-1.5 rounded-full border border-slate-200 dark:bg-slate-800 dark:border-slate-700 dark:text-slate-300">
                       {tefFilteredIssues.length} Matches in Timeline
                     </div>
                   </div>
                 </div>
 
-                <div className="grid grid-cols-2 lg:grid-cols-7 gap-4 bg-white p-4 rounded-xl border border-slate-200 shadow-sm transition-all items-end">
+                <div className="grid grid-cols-2 lg:grid-cols-7 gap-4 bg-white p-4 rounded-xl border border-slate-200 shadow-sm transition-all items-end dark:bg-slate-900 dark:border-slate-700">
                   <MultiSelectFilter
                     label="No Regression Filter"
-                    options={TEF_COMPONENTS}
+                    options={PT_COMPONENTS}
                     selected={noRegComp}
                     onChange={setNoRegComp}
                   />
                   <MultiSelectFilter
                     label="Rejected Filter"
-                    options={TEF_COMPONENTS}
+                    options={PT_COMPONENTS}
                     selected={rejComp}
                     onChange={setRejComp}
                   />
                   <MultiSelectFilter
                     label="Confirmed Filter"
-                    options={TEF_COMPONENTS}
+                    options={PT_COMPONENTS}
                     selected={confRegComp}
                     onChange={setConfRegComp}
                   />
                   <MultiSelectFilter
                     label="Potential Filter"
-                    options={TEF_COMPONENTS}
+                    options={PT_COMPONENTS}
                     selected={potRegComp}
                     onChange={setPotRegComp}
                   />
                   <MultiSelectFilter
                     label="Res vs Created Filter"
-                    options={TEF_COMPONENTS}
+                    options={PT_COMPONENTS}
                     selected={resCreatedComp}
                     onChange={setResCreatedComp}
                   />
                   <MultiSelectFilter
                     label="Res by Priority Filter"
-                    options={TEF_COMPONENTS}
+                    options={PT_COMPONENTS}
                     selected={resPriorityComp}
                     onChange={setResPriorityComp}
                   />
                   <MultiSelectFilter
                     label="Res by Issue Types Filter"
-                    options={TEF_COMPONENTS}
+                    options={PT_COMPONENTS}
                     selected={resIssueTypeComp}
                     onChange={setResIssueTypeComp}
                   />
@@ -6503,7 +6734,7 @@ export default function App() {
                 >
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
                     <div>
-                      <h4 className="text-sm font-bold text-slate-600 mb-4 flex items-center gap-2">
+                      <h4 className="text-sm font-bold text-slate-600 mb-4 flex items-center gap-2 dark:text-slate-300">
                         <ArrowDown size={16} className="text-emerald-500" /> No
                         Regression Tickets (Monthly)
                       </h4>
@@ -6536,8 +6767,8 @@ export default function App() {
                       </ResponsiveContainer>
                     </div>
                     <div>
-                      <h4 className="text-sm font-bold text-slate-600 mb-4 flex items-center gap-2">
-                        <XCircle size={16} className="text-zinc-500" /> Rejected
+                      <h4 className="text-sm font-bold text-slate-600 mb-4 flex items-center gap-2 dark:text-slate-300">
+                        <XCircle size={16} className="text-zinc-500 dark:text-zinc-300" /> Rejected
                         Tickets (Monthly)
                       </h4>
                       <ResponsiveContainer width="100%" height={250}>
@@ -6566,7 +6797,7 @@ export default function App() {
                       </ResponsiveContainer>
                     </div>
                     <div>
-                      <h4 className="text-sm font-bold text-slate-600 mb-4 flex items-center gap-2">
+                      <h4 className="text-sm font-bold text-slate-600 mb-4 flex items-center gap-2 dark:text-slate-300">
                         <AlertOctagon size={16} className="text-red-500" />{" "}
                         Confirmed Regression (Monthly)
                       </h4>
@@ -6633,7 +6864,7 @@ export default function App() {
                       </ResponsiveContainer>
                     </div>
                     <div>
-                      <h4 className="text-sm font-bold text-slate-600 mb-4 flex items-center gap-2">
+                      <h4 className="text-sm font-bold text-slate-600 mb-4 flex items-center gap-2 dark:text-slate-300">
                         <HelpCircle size={16} className="text-orange-500" />{" "}
                         Potential Regression (Monthly)
                       </h4>
@@ -6699,13 +6930,13 @@ export default function App() {
                         </AreaChart>
                       </ResponsiveContainer>
                     </div>
-                    <div className="bg-slate-50/50 p-6 rounded-2xl border border-slate-100 shadow-inner">
+                    <div className="bg-slate-50/50 p-6 rounded-2xl border border-slate-100 shadow-inner dark:border-slate-800">
                       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-6">
-                        <h4 className="text-sm font-bold text-slate-600 flex items-center gap-2">
+                        <h4 className="text-sm font-bold text-slate-600 flex items-center gap-2 dark:text-slate-300">
                           <Shield size={16} className="text-blue-600" />{" "}
                           Reproducibility (All Tickets) Distribution
                         </h4>
-                        <div className="text-[10px] font-bold text-slate-400 bg-white px-3 py-1 rounded-full border border-slate-100">
+                        <div className="text-[10px] font-bold text-slate-400 bg-white px-3 py-1 rounded-full border border-slate-100 dark:bg-slate-900 dark:border-slate-800 dark:text-slate-300">
                           {tefGlobalMonth === "All"
                             ? "Full Range"
                             : tefGlobalMonth}
@@ -6763,7 +6994,7 @@ export default function App() {
                                   return (
                                     <div className="bg-slate-900 border border-slate-700 p-3 rounded-xl shadow-2xl text-slate-200 min-w-[180px]">
                                       <div className="flex justify-between items-center mb-2 gap-4">
-                                        <p className="text-[10px] font-bold text-slate-500 uppercase tracking-widest leading-tight">
+                                        <p className="text-[10px] font-bold text-slate-500 uppercase tracking-widest leading-tight dark:text-slate-300">
                                           {data.name}
                                         </p>
                                         <div className="w-1.5 h-1.5 rounded-full bg-blue-500 animate-pulse shrink-0" />
@@ -6772,7 +7003,7 @@ export default function App() {
                                         <span className="text-sm font-black text-white">
                                           {data.value} Tickets
                                         </span>
-                                        <span className="text-[10px] text-slate-400 font-medium">
+                                        <span className="text-[10px] text-slate-400 font-medium dark:text-slate-300">
                                           (
                                           {(
                                             (data.value /
@@ -6808,7 +7039,7 @@ export default function App() {
                     </div>
 
                     <div>
-                      <h4 className="text-sm font-bold text-slate-600 mb-4 flex items-center gap-2">
+                      <h4 className="text-sm font-bold text-slate-600 mb-4 flex items-center gap-2 dark:text-slate-300">
                         <LineChartIcon size={16} className="text-blue-500" />{" "}
                         Resolved vs Created Tickets
                       </h4>
@@ -6845,7 +7076,7 @@ export default function App() {
                     </div>
 
                     <div>
-                      <h4 className="text-sm font-bold text-slate-600 mb-4 flex items-center gap-2">
+                      <h4 className="text-sm font-bold text-slate-600 mb-4 flex items-center gap-2 dark:text-slate-300">
                         <BarChartIcon size={16} className="text-blue-500" /> MTF
                         ISD Regressions by Month & Status
                       </h4>
@@ -6889,7 +7120,7 @@ export default function App() {
                     </div>
 
                     <div>
-                      <h4 className="text-sm font-bold text-slate-600 mb-4 flex items-center gap-2">
+                      <h4 className="text-sm font-bold text-slate-600 mb-4 flex items-center gap-2 dark:text-slate-300">
                         <BarChartIcon size={16} className="text-indigo-500" />{" "}
                         IT ISD Regressions by Month & Status
                       </h4>
@@ -6934,7 +7165,7 @@ export default function App() {
 
                     <div>
                       <div className="flex items-center justify-between mb-4">
-                        <h4 className="text-sm font-bold text-slate-600 flex items-center gap-2">
+                        <h4 className="text-sm font-bold text-slate-600 flex items-center gap-2 dark:text-slate-300">
                           <CheckCircle2
                             size={16}
                             className="text-emerald-500"
@@ -6983,7 +7214,7 @@ export default function App() {
                                 return (
                                   <div className="bg-slate-900 border border-slate-700 p-3 rounded-xl shadow-2xl text-slate-200">
                                     <div className="flex justify-between items-center mb-2 gap-4">
-                                      <p className="text-[10px] font-bold text-slate-500 uppercase">
+                                      <p className="text-[10px] font-bold text-slate-500 uppercase dark:text-slate-300">
                                         {data.name}
                                       </p>
                                       <span className="text-[9px] bg-blue-500/20 text-blue-400 px-1.5 py-0.5 rounded border border-blue-500/30">
@@ -6994,7 +7225,7 @@ export default function App() {
                                       <span className="text-xs font-bold">
                                         {data.value}
                                       </span>
-                                      <span className="text-[10px] text-slate-400">
+                                      <span className="text-[10px] text-slate-400 dark:text-slate-300">
                                         ({data.issues.length} tickets)
                                       </span>
                                     </div>
@@ -7014,7 +7245,7 @@ export default function App() {
 
                     <div>
                       <div className="flex items-center justify-between mb-4">
-                        <h4 className="text-sm font-bold text-slate-600 flex items-center gap-2">
+                        <h4 className="text-sm font-bold text-slate-600 flex items-center gap-2 dark:text-slate-300">
                           <CheckCircle2 size={16} className="text-blue-500" />{" "}
                           Resolved Tickets by Issue Types
                         </h4>
@@ -7060,7 +7291,7 @@ export default function App() {
                                 return (
                                   <div className="bg-slate-900 border border-slate-700 p-3 rounded-xl shadow-2xl text-slate-200">
                                     <div className="flex justify-between items-center mb-2 gap-4">
-                                      <p className="text-[10px] font-bold text-slate-500 uppercase">
+                                      <p className="text-[10px] font-bold text-slate-500 uppercase dark:text-slate-300">
                                         {data.name}
                                       </p>
                                       <span className="text-[9px] bg-blue-500/20 text-blue-400 px-1.5 py-0.5 rounded border border-blue-500/30">
@@ -7071,7 +7302,7 @@ export default function App() {
                                       <span className="text-xs font-bold">
                                         {data.value}
                                       </span>
-                                      <span className="text-[10px] text-slate-400">
+                                      <span className="text-[10px] text-slate-400 dark:text-slate-300">
                                         ({data.issues.length} tickets)
                                       </span>
                                     </div>
@@ -7090,7 +7321,7 @@ export default function App() {
                     </div>
                     <div>
                       <div className="flex items-center justify-between mb-4">
-                        <h4 className="text-sm font-bold text-slate-600 flex items-center gap-2">
+                        <h4 className="text-sm font-bold text-slate-600 flex items-center gap-2 dark:text-slate-300">
                           <AlertTriangle
                             size={16}
                             className="text-orange-500"
@@ -7138,7 +7369,7 @@ export default function App() {
                                 return (
                                   <div className="bg-slate-900 border border-slate-700 p-3 rounded-xl shadow-2xl text-slate-200">
                                     <div className="flex justify-between items-center mb-2 gap-4">
-                                      <p className="text-[10px] font-bold text-slate-500 uppercase">
+                                      <p className="text-[10px] font-bold text-slate-500 uppercase dark:text-slate-300">
                                         {data.name}
                                       </p>
                                       <span className="text-[9px] bg-orange-500/20 text-orange-400 px-1.5 py-0.5 rounded border border-orange-500/30">
@@ -7164,11 +7395,11 @@ export default function App() {
                     <div className="relative">
                       <div className="flex items-center justify-between mb-4">
                         <div className="flex flex-col">
-                          <h4 className="text-sm font-bold text-slate-600 flex items-center gap-2">
+                          <h4 className="text-sm font-bold text-slate-600 flex items-center gap-2 dark:text-slate-300">
                             <BarChartIcon size={16} className="text-blue-500" />{" "}
                             Unplanned tickets by Issue Type
                           </h4>
-                          <span className="text-[10px] text-slate-400 ml-6 uppercase font-black tracking-widest">
+                          <span className="text-[10px] text-slate-400 ml-6 uppercase font-black tracking-widest dark:text-slate-300">
                             Global Distribution
                           </span>
                         </div>
@@ -7227,7 +7458,7 @@ export default function App() {
                                 return (
                                   <div className="bg-slate-900 border border-slate-700 p-3 rounded-xl shadow-2xl text-slate-200">
                                     <div className="flex justify-between items-center mb-2 gap-4">
-                                      <p className="text-[10px] font-bold text-slate-500 uppercase">
+                                      <p className="text-[10px] font-bold text-slate-500 uppercase dark:text-slate-300">
                                         {data.name}
                                       </p>
                                       <span className="text-[9px] bg-blue-500/20 text-blue-400 px-1.5 py-0.5 rounded border border-blue-500/30">
@@ -7284,7 +7515,7 @@ export default function App() {
                               <span className="text-3xl font-black text-white">
                                 {q2AchievementData.percentage}%
                               </span>
-                              <span className="text-[10px] font-bold text-slate-500 uppercase tracking-widest">
+                              <span className="text-[10px] font-bold text-slate-500 uppercase tracking-widest dark:text-slate-300">
                                 Achieved
                               </span>
                             </div>
@@ -7300,7 +7531,7 @@ export default function App() {
                                 />
                                 Q2 Milestone Achievement Tracker
                               </h3>
-                              <p className="text-slate-400 text-xs mt-1 font-medium">
+                              <p className="text-slate-400 text-xs mt-1 font-medium dark:text-slate-300">
                                 Measuring delivery rate for tickets with sprint
                                 milestone labels (Sim_Q2_S*, RC_Q2_S*)
                               </p>
@@ -7320,7 +7551,7 @@ export default function App() {
                                     : "bg-white/5 border-white/10 hover:bg-white/10",
                                 )}
                               >
-                                <span className="text-[9px] font-bold text-slate-500 uppercase block mb-1">
+                                <span className="text-[9px] font-bold text-slate-500 uppercase block mb-1 dark:text-slate-300">
                                   Total scoped
                                 </span>
                                 <span className="text-xl font-black text-white">
@@ -7364,7 +7595,7 @@ export default function App() {
                                     "text-[9px] font-bold uppercase block mb-1",
                                     q2MetricView === "remaining"
                                       ? "text-blue-400"
-                                      : "text-slate-500",
+                                      : "text-slate-500 dark:text-slate-300",
                                   )}
                                 >
                                   In Progress
@@ -7382,7 +7613,7 @@ export default function App() {
                                 className="bg-white/5 rounded-xl border border-white/10 p-4 max-h-[300px] overflow-y-auto custom-scrollbar"
                               >
                                 <div className="flex items-center justify-between mb-3">
-                                  <h4 className="text-[10px] font-black text-slate-400 uppercase tracking-widest flex items-center gap-2">
+                                  <h4 className="text-[10px] font-black text-slate-400 uppercase tracking-widest flex items-center gap-2 dark:text-slate-300">
                                     {selectedQ2Label && (
                                       <span className="px-1.5 py-0.5 bg-blue-500/20 text-blue-400 rounded border border-blue-500/30 text-[8px]">
                                         {selectedQ2Label}
@@ -7415,7 +7646,7 @@ export default function App() {
                                       setQ2MetricView(null);
                                       setSelectedQ2Label(null);
                                     }}
-                                    className="text-[10px] font-bold text-slate-500 hover:text-white uppercase transition-colors"
+                                    className="text-[10px] font-bold text-slate-500 hover:text-white uppercase transition-colors dark:text-slate-300"
                                   >
                                     Close
                                   </button>
@@ -7455,7 +7686,7 @@ export default function App() {
                                           </span>
                                         </div>
                                         <div className="flex flex-col items-end shrink-0">
-                                          <span className="text-[9px] px-1.5 py-0.5 rounded bg-white/10 text-slate-400 font-bold uppercase">
+                                          <span className="text-[9px] px-1.5 py-0.5 rounded bg-white/10 text-slate-400 font-bold uppercase dark:text-slate-300">
                                             {issue.fields.status?.name}
                                           </span>
                                           <div className="flex gap-1 mt-1">
@@ -7466,7 +7697,7 @@ export default function App() {
                                               .map((l) => (
                                                 <span
                                                   key={l}
-                                                  className="text-[8px] text-slate-500"
+                                                  className="text-[8px] text-slate-500 dark:text-slate-300"
                                                 >
                                                   {l}
                                                 </span>
@@ -7605,7 +7836,7 @@ export default function App() {
                       </div>
                       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
                         {/* Confirmed Regression Q2 */}
-                        <div className="bg-white p-8 rounded-3xl border border-slate-200 shadow-sm relative overflow-hidden group">
+                        <div className="bg-white p-8 rounded-3xl border border-slate-200 shadow-sm relative overflow-hidden group dark:bg-slate-900 dark:border-slate-700">
                           <div className="absolute top-0 right-0 p-4 opacity-[0.03] -mr-4 -mt-4 transition-transform group-hover:scale-110 text-orange-600">
                             <AlertTriangle size={120} />
                           </div>
@@ -7625,19 +7856,19 @@ export default function App() {
                                   className="animate-spin text-orange-600 mr-2"
                                   size={20}
                                 />
-                                <span className="text-xs font-bold text-slate-400">
+                                <span className="text-xs font-bold text-slate-400 dark:text-slate-300">
                                   Loading...
                                 </span>
                               </div>
                             ) : (
                               <div className="flex items-baseline gap-1.5 flex-wrap">
-                                <h3 className="text-4xl font-black text-slate-800 tracking-tighter">
+                                <h3 className="text-4xl font-black text-slate-800 tracking-tighter dark:text-slate-100">
                                   {piPlanningCustomIssues.length}
                                 </h3>
-                                <span className="text-slate-400 text-lg font-bold">
+                                <span className="text-slate-400 text-lg font-bold dark:text-slate-300">
                                   /{piPlanningResolvedAllIssues.length}
                                 </span>
-                                <span className="text-[10px] font-black text-slate-400 uppercase tracking-widest ml-1">
+                                <span className="text-[10px] font-black text-slate-400 uppercase tracking-widest ml-1 dark:text-slate-300">
                                   tickets
                                 </span>
                                 <span className="text-orange-600 text-xs font-black ml-auto bg-orange-50 px-2 py-1 rounded-lg border border-orange-100">
@@ -7672,7 +7903,7 @@ export default function App() {
                         </div>
 
                         {/* IT ISD Regression Q2 */}
-                        <div className="bg-white p-8 rounded-3xl border border-slate-200 shadow-sm relative overflow-hidden group">
+                        <div className="bg-white p-8 rounded-3xl border border-slate-200 shadow-sm relative overflow-hidden group dark:bg-slate-900 dark:border-slate-700">
                           <div className="absolute top-0 right-0 p-4 opacity-[0.03] -mr-4 -mt-4 transition-transform group-hover:scale-110 text-orange-600">
                             <AlertTriangle size={120} />
                           </div>
@@ -7693,19 +7924,19 @@ export default function App() {
                                   className="animate-spin text-orange-600 mr-2"
                                   size={20}
                                 />
-                                <span className="text-xs font-bold text-slate-400">
+                                <span className="text-xs font-bold text-slate-400 dark:text-slate-300">
                                   Loading...
                                 </span>
                               </div>
                             ) : (
                               <div className="flex items-baseline gap-1.5 flex-wrap">
-                                <h3 className="text-4xl font-black text-slate-800 tracking-tighter">
+                                <h3 className="text-4xl font-black text-slate-800 tracking-tighter dark:text-slate-100">
                                   {piPlanningItRegressionIssues.length}
                                 </h3>
-                                <span className="text-slate-400 text-lg font-bold">
+                                <span className="text-slate-400 text-lg font-bold dark:text-slate-300">
                                   /{piPlanningResolvedAllIssues.length}
                                 </span>
-                                <span className="text-[10px] font-black text-slate-400 uppercase tracking-widest ml-1">
+                                <span className="text-[10px] font-black text-slate-400 uppercase tracking-widest ml-1 dark:text-slate-300">
                                   tickets
                                 </span>
                                 <span className="text-orange-600 text-xs font-black ml-auto bg-orange-50 px-2 py-1 rounded-lg border border-orange-100">
@@ -7740,7 +7971,7 @@ export default function App() {
                         </div>
 
                         {/* MTF ISD Regression Q2 */}
-                        <div className="bg-white p-8 rounded-3xl border border-slate-200 shadow-sm relative overflow-hidden group">
+                        <div className="bg-white p-8 rounded-3xl border border-slate-200 shadow-sm relative overflow-hidden group dark:bg-slate-900 dark:border-slate-700">
                           <div className="absolute top-0 right-0 p-4 opacity-[0.03] -mr-4 -mt-4 transition-transform group-hover:scale-110 text-orange-600">
                             <AlertTriangle size={120} />
                           </div>
@@ -7761,19 +7992,19 @@ export default function App() {
                                   className="animate-spin text-orange-600 mr-2"
                                   size={20}
                                 />
-                                <span className="text-xs font-bold text-slate-400">
+                                <span className="text-xs font-bold text-slate-400 dark:text-slate-300">
                                   Loading...
                                 </span>
                               </div>
                             ) : (
                               <div className="flex items-baseline gap-1.5 flex-wrap">
-                                <h3 className="text-4xl font-black text-slate-800 tracking-tighter">
+                                <h3 className="text-4xl font-black text-slate-800 tracking-tighter dark:text-slate-100">
                                   {piPlanningMtfRegressionIssues.length}
                                 </h3>
-                                <span className="text-slate-400 text-lg font-bold">
+                                <span className="text-slate-400 text-lg font-bold dark:text-slate-300">
                                   /{piPlanningResolvedAllIssues.length}
                                 </span>
-                                <span className="text-[10px] font-black text-slate-400 uppercase tracking-widest ml-1">
+                                <span className="text-[10px] font-black text-slate-400 uppercase tracking-widest ml-1 dark:text-slate-300">
                                   tickets
                                 </span>
                                 <span className="text-orange-600 text-xs font-black ml-auto bg-orange-50 px-2 py-1 rounded-lg border border-orange-100">
@@ -7808,7 +8039,7 @@ export default function App() {
                         </div>
 
                         {/* HW Issues Q2 */}
-                        <div className="bg-white p-8 rounded-3xl border border-slate-200 shadow-sm relative overflow-hidden group">
+                        <div className="bg-white p-8 rounded-3xl border border-slate-200 shadow-sm relative overflow-hidden group dark:bg-slate-900 dark:border-slate-700">
                           <div className="absolute top-0 right-0 p-4 opacity-[0.03] -mr-4 -mt-4 transition-transform group-hover:scale-110 text-orange-600">
                             <AlertTriangle size={120} />
                           </div>
@@ -7828,19 +8059,19 @@ export default function App() {
                                   className="animate-spin text-orange-600 mr-2"
                                   size={20}
                                 />
-                                <span className="text-xs font-bold text-slate-400">
+                                <span className="text-xs font-bold text-slate-400 dark:text-slate-300">
                                   Loading...
                                 </span>
                               </div>
                             ) : (
                               <div className="flex items-baseline gap-1.5 flex-wrap">
-                                <h3 className="text-4xl font-black text-slate-800 tracking-tighter">
+                                <h3 className="text-4xl font-black text-slate-800 tracking-tighter dark:text-slate-100">
                                   {piPlanningHwIssues.length}
                                 </h3>
-                                <span className="text-slate-400 text-lg font-bold">
+                                <span className="text-slate-400 text-lg font-bold dark:text-slate-300">
                                   /{piPlanningResolvedAllIssues.length}
                                 </span>
-                                <span className="text-[10px] font-black text-slate-400 uppercase tracking-widest ml-1">
+                                <span className="text-[10px] font-black text-slate-400 uppercase tracking-widest ml-1 dark:text-slate-300">
                                   tickets
                                 </span>
                                 <span className="text-orange-600 text-xs font-black ml-auto bg-orange-50 px-2 py-1 rounded-lg border border-orange-100">
@@ -7874,7 +8105,7 @@ export default function App() {
                         </div>
 
                         {/* R&D Issues Q2 */}
-                        <div className="bg-white p-8 rounded-3xl border border-slate-200 shadow-sm relative overflow-hidden group">
+                        <div className="bg-white p-8 rounded-3xl border border-slate-200 shadow-sm relative overflow-hidden group dark:bg-slate-900 dark:border-slate-700">
                           <div className="absolute top-0 right-0 p-4 opacity-[0.03] -mr-4 -mt-4 transition-transform group-hover:scale-110 text-orange-600">
                             <AlertTriangle size={120} />
                           </div>
@@ -7894,19 +8125,19 @@ export default function App() {
                                   className="animate-spin text-orange-600 mr-2"
                                   size={20}
                                 />
-                                <span className="text-xs font-bold text-slate-400">
+                                <span className="text-xs font-bold text-slate-400 dark:text-slate-300">
                                   Loading...
                                 </span>
                               </div>
                             ) : (
                               <div className="flex items-baseline gap-1.5 flex-wrap">
-                                <h3 className="text-4xl font-black text-slate-800 tracking-tighter">
+                                <h3 className="text-4xl font-black text-slate-800 tracking-tighter dark:text-slate-100">
                                   {piPlanningRdIssues.length}
                                 </h3>
-                                <span className="text-slate-400 text-lg font-bold">
+                                <span className="text-slate-400 text-lg font-bold dark:text-slate-300">
                                   /{piPlanningResolvedAllIssues.length}
                                 </span>
-                                <span className="text-[10px] font-black text-slate-400 uppercase tracking-widest ml-1">
+                                <span className="text-[10px] font-black text-slate-400 uppercase tracking-widest ml-1 dark:text-slate-300">
                                   tickets
                                 </span>
                                 <span className="text-orange-600 text-xs font-black ml-auto bg-orange-50 px-2 py-1 rounded-lg border border-orange-100">
@@ -7940,7 +8171,7 @@ export default function App() {
                         </div>
 
                         {/* AndiSDK Issues Q2 */}
-                        <div className="bg-white p-8 rounded-3xl border border-slate-200 shadow-sm relative overflow-hidden group">
+                        <div className="bg-white p-8 rounded-3xl border border-slate-200 shadow-sm relative overflow-hidden group dark:bg-slate-900 dark:border-slate-700">
                           <div className="absolute top-0 right-0 p-4 opacity-[0.03] -mr-4 -mt-4 transition-transform group-hover:scale-110 text-orange-600">
                             <AlertTriangle size={120} />
                           </div>
@@ -7960,19 +8191,19 @@ export default function App() {
                                   className="animate-spin text-orange-600 mr-2"
                                   size={20}
                                 />
-                                <span className="text-xs font-bold text-slate-400">
+                                <span className="text-xs font-bold text-slate-400 dark:text-slate-300">
                                   Loading...
                                 </span>
                               </div>
                             ) : (
                               <div className="flex items-baseline gap-1.5 flex-wrap">
-                                <h3 className="text-4xl font-black text-slate-800 tracking-tighter">
+                                <h3 className="text-4xl font-black text-slate-800 tracking-tighter dark:text-slate-100">
                                   {piPlanningAndiSdkIssues.length}
                                 </h3>
-                                <span className="text-slate-400 text-lg font-bold">
+                                <span className="text-slate-400 text-lg font-bold dark:text-slate-300">
                                   /{piPlanningResolvedAllIssues.length}
                                 </span>
-                                <span className="text-[10px] font-black text-slate-400 uppercase tracking-widest ml-1">
+                                <span className="text-[10px] font-black text-slate-400 uppercase tracking-widest ml-1 dark:text-slate-300">
                                   tickets
                                 </span>
                                 <span className="text-orange-600 text-xs font-black ml-auto bg-orange-50 px-2 py-1 rounded-lg border border-orange-100">
@@ -8007,7 +8238,7 @@ export default function App() {
                         </div>
 
                         {/* No Regression Q2 */}
-                        <div className="bg-white p-8 rounded-3xl border border-slate-200 shadow-sm relative overflow-hidden group col-span-1 md:col-span-2 lg:col-span-3 xl:col-span-4">
+                        <div className="bg-white p-8 rounded-3xl border border-slate-200 shadow-sm relative overflow-hidden group col-span-1 md:col-span-2 lg:col-span-3 xl:col-span-4 dark:bg-slate-900 dark:border-slate-700">
                           <div className="absolute top-0 right-0 p-4 opacity-[0.03] -mr-4 -mt-4 transition-transform group-hover:scale-110 text-emerald-600">
                             <CheckCircle2 size={120} />
                           </div>
@@ -8031,19 +8262,19 @@ export default function App() {
                                       className="animate-spin text-emerald-600 mr-2"
                                       size={20}
                                     />
-                                    <span className="text-xs font-bold text-slate-400">
+                                    <span className="text-xs font-bold text-slate-400 dark:text-slate-300">
                                       Loading...
                                     </span>
                                   </div>
                                 ) : (
                                   <div className="flex items-baseline gap-1.5 flex-wrap">
-                                    <h3 className="text-4xl font-black text-slate-800 tracking-tighter">
+                                    <h3 className="text-4xl font-black text-slate-800 tracking-tighter dark:text-slate-100">
                                       {piPlanningNoRegressionIssues.length}
                                     </h3>
-                                    <span className="text-slate-400 text-lg font-bold">
+                                    <span className="text-slate-400 text-lg font-bold dark:text-slate-300">
                                       /{piPlanningResolvedAllIssues.length}
                                     </span>
-                                    <span className="text-[10px] font-black text-slate-400 uppercase tracking-widest ml-1">
+                                    <span className="text-[10px] font-black text-slate-400 uppercase tracking-widest ml-1 dark:text-slate-300">
                                       tickets
                                     </span>
                                     <span className="text-emerald-600 text-xs font-black ml-auto bg-emerald-50 px-2 py-1 rounded-lg border border-emerald-100">
@@ -8086,7 +8317,7 @@ export default function App() {
                                     <h5 className="text-[10px] font-black uppercase tracking-widest text-slate-450 mb-0.5">
                                       By Issue Type
                                     </h5>
-                                    <p className="text-[9px] text-slate-400 font-sans font-medium">
+                                    <p className="text-[9px] text-slate-400 font-sans font-medium dark:text-slate-300">
                                       Category breakdown with percentages
                                     </p>
                                   </div>
@@ -8131,11 +8362,11 @@ export default function App() {
                                     {piNoRegressionStats.issueTypeData.map((entry, idx) => (
                                       <span
                                         key={`leg-type-${idx}`}
-                                        className="inline-flex items-center gap-1 text-[8px] font-black text-slate-600 bg-slate-50 dark:bg-slate-900 px-1 py-0.2 rounded border border-slate-100"
+                                        className="inline-flex items-center gap-1 text-[8px] font-black text-slate-600 bg-slate-50 dark:bg-slate-900 px-1 py-0.2 rounded border border-slate-100 dark:border-slate-800 dark:text-slate-300"
                                       >
                                         <span className="w-1 h-1 rounded-full shrink-0" style={{ backgroundColor: entry.fill }} />
                                         <span>{entry.name}:</span>
-                                        <span className="font-mono text-slate-500">{entry.percentage}%</span>
+                                        <span className="font-mono text-slate-500 dark:text-slate-300">{entry.percentage}%</span>
                                       </span>
                                     ))}
                                   </div>
@@ -8147,8 +8378,8 @@ export default function App() {
                                     <h5 className="text-[10px] font-black uppercase tracking-widest text-slate-450 mb-0.5">
                                       By Project
                                     </h5>
-                                    <p className="text-[9px] text-slate-400 font-sans font-medium">
-                                      Split across TEF, CI and HOPE
+                                    <p className="text-[9px] text-slate-400 font-sans font-medium dark:text-slate-300">
+                                      Project PT only
                                     </p>
                                   </div>
 
@@ -8192,11 +8423,11 @@ export default function App() {
                                     {piNoRegressionStats.projectData.map((entry, idx) => (
                                       <span
                                         key={`leg-proj-${idx}`}
-                                        className="inline-flex items-center gap-1 text-[8px] font-black text-slate-600 bg-slate-50 dark:bg-slate-900 px-1 py-0.2 rounded border border-slate-100"
+                                        className="inline-flex items-center gap-1 text-[8px] font-black text-slate-600 bg-slate-50 dark:bg-slate-900 px-1 py-0.2 rounded border border-slate-100 dark:border-slate-800 dark:text-slate-300"
                                       >
                                         <span className="w-1 h-1 rounded-full shrink-0" style={{ backgroundColor: entry.fill }} />
                                         <span>{entry.name}:</span>
-                                        <span className="font-mono text-slate-500">{entry.percentage}%</span>
+                                        <span className="font-mono text-slate-500 dark:text-slate-300">{entry.percentage}%</span>
                                       </span>
                                     ))}
                                   </div>
@@ -8208,7 +8439,7 @@ export default function App() {
                                     <h5 className="text-[10px] font-black uppercase tracking-widest text-slate-450 mb-0.5">
                                       By Resolution
                                     </h5>
-                                    <p className="text-[9px] text-slate-400 font-sans font-medium">
+                                    <p className="text-[9px] text-slate-400 font-sans font-medium dark:text-slate-300">
                                       Resolution status with percentages
                                     </p>
                                   </div>
@@ -8253,11 +8484,11 @@ export default function App() {
                                     {piNoRegressionStats.resolutionData.map((entry, idx) => (
                                       <span
                                         key={`leg-res-${idx}`}
-                                        className="inline-flex items-center gap-1 text-[8px] font-black text-slate-600 bg-slate-50 dark:bg-slate-900 px-1 py-0.2 rounded border border-slate-100"
+                                        className="inline-flex items-center gap-1 text-[8px] font-black text-slate-600 bg-slate-50 dark:bg-slate-900 px-1 py-0.2 rounded border border-slate-100 dark:border-slate-800 dark:text-slate-300"
                                       >
                                         <span className="w-1 h-1 rounded-full shrink-0" style={{ backgroundColor: entry.fill }} />
                                         <span>{entry.name}:</span>
-                                        <span className="font-mono text-slate-500">{entry.percentage}%</span>
+                                        <span className="font-mono text-slate-500 dark:text-slate-300">{entry.percentage}%</span>
                                       </span>
                                     ))}
                                   </div>
@@ -8289,7 +8520,7 @@ export default function App() {
 
                       <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                         {/* Resolved Q2 */}
-                        <div className="bg-white p-8 rounded-3xl border border-slate-200 shadow-sm relative overflow-hidden group">
+                        <div className="bg-white p-8 rounded-3xl border border-slate-200 shadow-sm relative overflow-hidden group dark:bg-slate-900 dark:border-slate-700">
                           <div className="absolute top-0 right-0 p-4 opacity-[0.03] -mr-4 -mt-4 transition-transform group-hover:scale-110 text-emerald-600">
                             <CheckCircle2 size={120} />
                           </div>
@@ -8304,19 +8535,19 @@ export default function App() {
                                   className="animate-spin text-emerald-600 mr-2"
                                   size={20}
                                 />
-                                <span className="text-xs font-bold text-slate-400">
+                                <span className="text-xs font-bold text-slate-400 dark:text-slate-300">
                                   Loading...
                                 </span>
                               </div>
                             ) : (
                               <div className="flex items-baseline gap-1.5 flex-wrap">
-                                <h3 className="text-4xl font-black text-slate-800 tracking-tighter">
+                                <h3 className="text-4xl font-black text-slate-800 tracking-tighter dark:text-slate-100">
                                   {piPlanningResolvedAllIssues.length}
                                 </h3>
-                                <span className="text-slate-400 text-lg font-bold">
+                                <span className="text-slate-400 text-lg font-bold dark:text-slate-300">
                                   /{piPlanningTotalCreatedIssues.length}
                                 </span>
-                                <span className="text-[10px] font-black text-slate-400 uppercase tracking-widest ml-1">
+                                <span className="text-[10px] font-black text-slate-400 uppercase tracking-widest ml-1 dark:text-slate-300">
                                   Tickets
                                 </span>
                                 <span className="text-emerald-600 text-xs font-black ml-auto bg-emerald-50 px-2 py-1 rounded-lg border border-emerald-100">
@@ -8333,9 +8564,9 @@ export default function App() {
                             )}
 
                             {/* Project Breakdown for Resolved */}
-                            <div className="mt-5 pt-5 border-t border-slate-100 space-y-2">
+                            <div className="mt-5 pt-5 border-t border-slate-100 space-y-2 dark:border-slate-800">
                               <div className="flex items-center justify-between">
-                                <p className="text-[9px] font-black text-slate-400 uppercase tracking-widest">
+                                <p className="text-[9px] font-black text-slate-400 uppercase tracking-widest dark:text-slate-300">
                                   Project Breakdown
                                 </p>
                                 <span className="text-[8px] font-black text-emerald-600/80 uppercase">
@@ -8343,14 +8574,14 @@ export default function App() {
                                 </span>
                               </div>
                               <div className="flex flex-col gap-1.5">
-                                {/* TEF */}
+                                {/* PT */}
                                 <button
                                   onClick={() =>
                                     setStickyMetric({
                                       month: "PI Planning",
                                       issues:
                                         piPlanningProjectStats.resolved.tef,
-                                      type: "PI Planning Resolved (TEF)",
+                                      type: "PI Planning Resolved (PT)",
                                     })
                                   }
                                   disabled={
@@ -8359,16 +8590,16 @@ export default function App() {
                                   }
                                   className="flex items-center justify-between p-2 rounded-xl border border-slate-100/70 hover:border-emerald-200 hover:bg-emerald-50/20 active:scale-[0.99] transition-all text-left bg-slate-50/50 group/btn cursor-pointer disabled:cursor-not-allowed disabled:opacity-60"
                                 >
-                                  <span className="text-[11px] font-bold text-slate-600 group-hover/btn:text-emerald-600 transition-colors">
-                                    TEF
+                                  <span className="text-[11px] font-bold text-slate-600 group-hover/btn:text-emerald-600 transition-colors dark:text-slate-300">
+                                    PT
                                   </span>
                                   <div className="flex items-center gap-2">
-                                    <span className="text-xs font-black text-slate-800">
+                                    <span className="text-xs font-black text-slate-800 dark:text-slate-100">
                                       {
                                         piPlanningProjectStats.resolved.tef
                                           .length
                                       }
-                                      <span className="text-slate-400 font-bold text-[10px]">
+                                      <span className="text-slate-400 font-bold text-[10px] dark:text-slate-300">
                                         /
                                         {
                                           piPlanningProjectStats.created.tef
@@ -8383,104 +8614,6 @@ export default function App() {
                                             (piPlanningProjectStats.resolved.tef
                                               .length /
                                               piPlanningProjectStats.created.tef
-                                                .length) *
-                                              100,
-                                          )
-                                        : 0}
-                                      %
-                                    </span>
-                                  </div>
-                                </button>
-
-                                {/* HOPE */}
-                                <button
-                                  onClick={() =>
-                                    setStickyMetric({
-                                      month: "PI Planning",
-                                      issues:
-                                        piPlanningProjectStats.resolved.hope,
-                                      type: "PI Planning Resolved (HOPE)",
-                                    })
-                                  }
-                                  disabled={
-                                    piPlanningProjectStats.resolved.hope
-                                      .length === 0
-                                  }
-                                  className="flex items-center justify-between p-2 rounded-xl border border-slate-100/70 hover:border-emerald-200 hover:bg-emerald-50/20 active:scale-[0.99] transition-all text-left bg-slate-50/50 group/btn cursor-pointer disabled:cursor-not-allowed disabled:opacity-60"
-                                >
-                                  <span className="text-[11px] font-bold text-slate-600 group-hover/btn:text-emerald-600 transition-colors">
-                                    HOPE
-                                  </span>
-                                  <div className="flex items-center gap-2">
-                                    <span className="text-xs font-black text-slate-800">
-                                      {
-                                        piPlanningProjectStats.resolved.hope
-                                          .length
-                                      }
-                                      <span className="text-slate-400 font-bold text-[10px]">
-                                        /
-                                        {
-                                          piPlanningProjectStats.created.hope
-                                            .length
-                                        }
-                                      </span>
-                                    </span>
-                                    <span className="text-[10px] font-black px-1.5 py-0.5 bg-emerald-50 text-emerald-600 rounded-md border border-emerald-100 group-hover/btn:bg-emerald-100/50 transition-colors">
-                                      {piPlanningProjectStats.created.hope
-                                        .length > 0
-                                        ? Math.round(
-                                            (piPlanningProjectStats.resolved
-                                              .hope.length /
-                                              piPlanningProjectStats.created
-                                                .hope.length) *
-                                              100,
-                                          )
-                                        : 0}
-                                      %
-                                    </span>
-                                  </div>
-                                </button>
-
-                                {/* CIP */}
-                                <button
-                                  onClick={() =>
-                                    setStickyMetric({
-                                      month: "PI Planning",
-                                      issues:
-                                        piPlanningProjectStats.resolved.cip,
-                                      type: "PI Planning Resolved (CIP)",
-                                    })
-                                  }
-                                  disabled={
-                                    piPlanningProjectStats.resolved.cip
-                                      .length === 0
-                                  }
-                                  className="flex items-center justify-between p-2 rounded-xl border border-slate-100/70 hover:border-emerald-200 hover:bg-emerald-50/20 active:scale-[0.99] transition-all text-left bg-slate-50/50 group/btn cursor-pointer disabled:cursor-not-allowed disabled:opacity-60"
-                                >
-                                  <span className="text-[11px] font-bold text-slate-600 group-hover/btn:text-emerald-600 transition-colors">
-                                    CIP
-                                  </span>
-                                  <div className="flex items-center gap-2">
-                                    <span className="text-xs font-black text-slate-800">
-                                      {
-                                        piPlanningProjectStats.resolved.cip
-                                          .length
-                                      }
-                                      <span className="text-slate-400 font-bold text-[10px]">
-                                        /
-                                        {
-                                          piPlanningProjectStats.created.cip
-                                            .length
-                                        }
-                                      </span>
-                                    </span>
-                                    <span className="text-[10px] font-black px-1.5 py-0.5 bg-emerald-50 text-emerald-600 rounded-md border border-emerald-100 group-hover/btn:bg-emerald-100/50 transition-colors">
-                                      {piPlanningProjectStats.created.cip
-                                        .length > 0
-                                        ? Math.round(
-                                            (piPlanningProjectStats.resolved.cip
-                                              .length /
-                                              piPlanningProjectStats.created.cip
                                                 .length) *
                                               100,
                                           )
@@ -8512,7 +8645,7 @@ export default function App() {
                         </div>
 
                         {/* Rejected Q2 */}
-                        <div className="bg-white p-8 rounded-3xl border border-slate-200 shadow-sm relative overflow-hidden group">
+                        <div className="bg-white p-8 rounded-3xl border border-slate-200 shadow-sm relative overflow-hidden group dark:bg-slate-900 dark:border-slate-700">
                           <div className="absolute top-0 right-0 p-4 opacity-[0.03] -mr-4 -mt-4 transition-transform group-hover:scale-110">
                             <XCircle size={120} />
                           </div>
@@ -8526,19 +8659,19 @@ export default function App() {
                                   className="animate-spin text-rose-605 mr-2"
                                   size={20}
                                 />
-                                <span className="text-xs font-bold text-slate-400">
+                                <span className="text-xs font-bold text-slate-400 dark:text-slate-300">
                                   Loading...
                                 </span>
                               </div>
                             ) : (
                               <div className="flex items-baseline gap-1.5 flex-wrap">
-                                <h3 className="text-4xl font-black text-slate-800 tracking-tighter">
+                                <h3 className="text-4xl font-black text-slate-800 tracking-tighter dark:text-slate-100">
                                   {piPlanningRejectedIssues.length}
                                 </h3>
-                                <span className="text-slate-400 text-lg font-bold">
+                                <span className="text-slate-400 text-lg font-bold dark:text-slate-300">
                                   /{piPlanningTotalCreatedIssues.length}
                                 </span>
-                                <span className="text-[10px] font-black text-slate-400 uppercase tracking-widest ml-1">
+                                <span className="text-[10px] font-black text-slate-400 uppercase tracking-widest ml-1 dark:text-slate-300">
                                   Tickets
                                 </span>
                                 <span className="text-rose-600 text-xs font-black ml-auto bg-rose-50 px-2 py-1 rounded-lg border border-rose-100">
@@ -8591,11 +8724,11 @@ export default function App() {
                             )}
 
                             {/* Project & Issue Type Breakdowns for Rejected */}
-                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-6 mt-5 pt-5 border-t border-slate-100">
+                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-6 mt-5 pt-5 border-t border-slate-100 dark:border-slate-800">
                               {/* Project Breakdown Column */}
                               <div className="space-y-2">
                                 <div className="flex items-center justify-between">
-                                  <p className="text-[9px] font-black text-slate-400 uppercase tracking-widest">
+                                  <p className="text-[9px] font-black text-slate-400 uppercase tracking-widest dark:text-slate-300">
                                     Project Breakdown
                                   </p>
                                   <span className="text-[8px] font-black text-rose-600/80 uppercase">
@@ -8603,14 +8736,14 @@ export default function App() {
                                   </span>
                                 </div>
                                 <div className="flex flex-col gap-1.5">
-                                  {/* TEF */}
+                                  {/* PT */}
                                   <button
                                     onClick={() =>
                                       setStickyMetric({
                                         month: "PI Planning",
                                         issues:
                                           piPlanningProjectStats.rejected.tef,
-                                        type: "PI Planning Rejected (TEF)",
+                                        type: "PI Planning Rejected (PT)",
                                       })
                                     }
                                     disabled={
@@ -8619,16 +8752,16 @@ export default function App() {
                                     }
                                     className="flex items-center justify-between p-2 rounded-xl border border-slate-100/70 hover:border-rose-200 hover:bg-rose-50/20 active:scale-[0.99] transition-all text-left bg-slate-50/50 group/btn cursor-pointer disabled:cursor-not-allowed disabled:opacity-60"
                                   >
-                                    <span className="text-[11px] font-bold text-slate-600 group-hover/btn:text-rose-600 transition-colors">
-                                      TEF
+                                    <span className="text-[11px] font-bold text-slate-600 group-hover/btn:text-rose-600 transition-colors dark:text-slate-300">
+                                      PT
                                     </span>
                                     <div className="flex items-center gap-2">
-                                      <span className="text-xs font-black text-slate-800">
+                                      <span className="text-xs font-black text-slate-800 dark:text-slate-100">
                                         {
                                           piPlanningProjectStats.rejected.tef
                                             .length
                                         }
-                                        <span className="text-slate-400 font-bold text-[10px]">
+                                        <span className="text-slate-400 font-bold text-[10px] dark:text-slate-300">
                                           /
                                           {
                                             piPlanningProjectStats.created.tef
@@ -8652,14 +8785,14 @@ export default function App() {
                                     </div>
                                   </button>
 
-                                  {/* HOPE */}
+                                  {/* PT */}
                                   <button
                                     onClick={() =>
                                       setStickyMetric({
                                         month: "PI Planning",
                                         issues:
                                           piPlanningProjectStats.rejected.hope,
-                                        type: "PI Planning Rejected (HOPE)",
+                                        type: "PI Planning Rejected (PT)",
                                       })
                                     }
                                     disabled={
@@ -8668,16 +8801,16 @@ export default function App() {
                                     }
                                     className="flex items-center justify-between p-2 rounded-xl border border-slate-100/70 hover:border-rose-200 hover:bg-rose-50/20 active:scale-[0.99] transition-all text-left bg-slate-50/50 group/btn cursor-pointer disabled:cursor-not-allowed disabled:opacity-60"
                                   >
-                                    <span className="text-[11px] font-bold text-slate-600 group-hover/btn:text-rose-600 transition-colors">
-                                      HOPE
+                                    <span className="text-[11px] font-bold text-slate-600 group-hover/btn:text-rose-600 transition-colors dark:text-slate-300">
+                                      PT
                                     </span>
                                     <div className="flex items-center gap-2">
-                                      <span className="text-xs font-black text-slate-800">
+                                      <span className="text-xs font-black text-slate-800 dark:text-slate-100">
                                         {
                                           piPlanningProjectStats.rejected.hope
                                             .length
                                         }
-                                        <span className="text-slate-400 font-bold text-[10px]">
+                                        <span className="text-slate-400 font-bold text-[10px] dark:text-slate-300">
                                           /
                                           {
                                             piPlanningProjectStats.created.hope
@@ -8701,14 +8834,14 @@ export default function App() {
                                     </div>
                                   </button>
 
-                                  {/* CIP */}
+                                  {/* PT */}
                                   <button
                                     onClick={() =>
                                       setStickyMetric({
                                         month: "PI Planning",
                                         issues:
                                           piPlanningProjectStats.rejected.cip,
-                                        type: "PI Planning Rejected (CIP)",
+                                        type: "PI Planning Rejected (PT)",
                                       })
                                     }
                                     disabled={
@@ -8717,16 +8850,16 @@ export default function App() {
                                     }
                                     className="flex items-center justify-between p-2 rounded-xl border border-slate-100/70 hover:border-rose-200 hover:bg-rose-50/20 active:scale-[0.99] transition-all text-left bg-slate-50/50 group/btn cursor-pointer disabled:cursor-not-allowed disabled:opacity-60"
                                   >
-                                    <span className="text-[11px] font-bold text-slate-600 group-hover/btn:text-rose-600 transition-colors">
-                                      CIP
+                                    <span className="text-[11px] font-bold text-slate-600 group-hover/btn:text-rose-600 transition-colors dark:text-slate-300">
+                                      PT
                                     </span>
                                     <div className="flex items-center gap-2">
-                                      <span className="text-xs font-black text-slate-800">
+                                      <span className="text-xs font-black text-slate-800 dark:text-slate-100">
                                         {
                                           piPlanningProjectStats.rejected.cip
                                             .length
                                         }
-                                        <span className="text-slate-400 font-bold text-[10px]">
+                                        <span className="text-slate-400 font-bold text-[10px] dark:text-slate-300">
                                           /
                                           {
                                             piPlanningProjectStats.created.cip
@@ -8755,7 +8888,7 @@ export default function App() {
                               {/* Issue Type Breakdown Column */}
                               <div className="space-y-2">
                                 <div className="flex items-center justify-between">
-                                  <p className="text-[9px] font-black text-slate-400 uppercase tracking-widest">
+                                  <p className="text-[9px] font-black text-slate-400 uppercase tracking-widest dark:text-slate-300">
                                     Issue Type Breakdown
                                   </p>
                                   <span className="text-[8px] font-black text-rose-600/80 uppercase">
@@ -8764,7 +8897,7 @@ export default function App() {
                                 </div>
                                 <div className="flex flex-col gap-1.5 max-h-[140px] overflow-y-auto pr-0.5 scrollbar-thin scrollbar-thumb-slate-205">
                                   {piPlanningRejectedByIssueType.length === 0 ? (
-                                    <div className="text-[10px] text-slate-400 font-bold italic p-3 text-center bg-slate-50 rounded-xl border border-dashed border-slate-200">
+                                    <div className="text-[10px] text-slate-400 font-bold italic p-3 text-center bg-slate-50 rounded-xl border border-dashed border-slate-200 dark:bg-slate-900 dark:border-slate-700 dark:text-slate-300">
                                       No tickets classified
                                     </div>
                                   ) : (
@@ -8780,7 +8913,7 @@ export default function App() {
                                         }
                                         className="flex items-center justify-between p-2 rounded-xl border border-slate-100/70 hover:border-rose-200 hover:bg-rose-50/20 active:scale-[0.99] transition-all text-left bg-slate-50/50 group/btn cursor-pointer"
                                       >
-                                        <span className="text-[11px] font-bold text-slate-600 group-hover/btn:text-rose-600 transition-colors flex items-center gap-1.5">
+                                        <span className="text-[11px] font-bold text-slate-600 group-hover/btn:text-rose-600 transition-colors flex items-center gap-1.5 dark:text-slate-300">
                                           <span
                                             className="w-1.5 h-1.5 rounded-full"
                                             style={{ backgroundColor: entry.color }}
@@ -8788,9 +8921,9 @@ export default function App() {
                                           {entry.name}
                                         </span>
                                         <div className="flex items-center gap-2">
-                                          <span className="text-xs font-black text-slate-800">
+                                          <span className="text-xs font-black text-slate-800 dark:text-slate-100">
                                             {entry.count}
-                                            <span className="text-slate-400 font-bold text-[10px]">
+                                            <span className="text-slate-400 font-bold text-[10px] dark:text-slate-300">
                                               /{piPlanningRejectedIssues.length}
                                             </span>
                                           </span>
@@ -8836,7 +8969,7 @@ export default function App() {
                           </h4>
                           <p className="text-xs md:text-sm text-slate-500 dark:text-slate-405 font-medium font-sans mt-1.5">
                             Cross-project dependencies categorized by key
-                            business stream projects TEF, HOPE, and CIP.
+                            project PT.
                           </p>
                         </div>
                         <span className="self-start sm:self-auto px-3.5 py-1.5 bg-purple-50 text-purple-600 rounded-full text-xs font-black uppercase tracking-wider border border-purple-100 italic">
@@ -8845,8 +8978,8 @@ export default function App() {
                       </div>
 
                       <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-                        {/* TEF Dependency Q2 Tickets */}
-                        <div className="bg-white p-6 rounded-3xl border border-slate-200 shadow-sm relative overflow-hidden group flex flex-col justify-between">
+                        {/* PT Dependency Q2 Tickets */}
+                        <div className="bg-white p-6 rounded-3xl border border-slate-200 shadow-sm relative overflow-hidden group flex flex-col justify-between dark:bg-slate-900 dark:border-slate-700">
                           <div className="absolute top-0 right-0 p-4 opacity-[0.03] -mr-4 -mt-4 transition-transform group-hover:scale-110 text-purple-600">
                             <Layers size={120} />
                           </div>
@@ -8855,7 +8988,7 @@ export default function App() {
                               <Layers size={24} />
                             </div>
                             <p className="text-sm font-black text-black uppercase tracking-wider mb-2">
-                              TEF Dependency Q2
+                              PT Dependency Q2
                             </p>
                             {isLoadingPiDep ? (
                               <div className="h-10 flex items-center justify-start">
@@ -8863,24 +8996,24 @@ export default function App() {
                                   className="animate-spin text-purple-600 mr-2"
                                   size={20}
                                 />
-                                <span className="text-xs font-bold text-slate-400">
+                                <span className="text-xs font-bold text-slate-400 dark:text-slate-300">
                                   Loading...
                                 </span>
                               </div>
                             ) : (
                               <div className="flex items-baseline gap-3">
-                                <h3 className="text-4xl font-black text-slate-800 tracking-tighter">
+                                <h3 className="text-4xl font-black text-slate-800 tracking-tighter dark:text-slate-100">
                                   {piPlanningDepTefIssues.length}
                                 </h3>
-                                <span className="text-xs font-bold text-slate-400 uppercase tracking-widest">
+                                <span className="text-xs font-bold text-slate-400 uppercase tracking-widest dark:text-slate-300">
                                   Tickets
                                 </span>
                               </div>
                             )}
 
                             {/* Status Pie Chart */}
-                            <div className="mt-5 pt-5 border-t border-slate-100 flex flex-col items-center">
-                              <p className="text-[9px] font-black text-slate-400 uppercase tracking-widest mb-3 self-start">
+                            <div className="mt-5 pt-5 border-t border-slate-100 flex flex-col items-center dark:border-slate-800">
+                              <p className="text-[9px] font-black text-slate-400 uppercase tracking-widest mb-3 self-start dark:text-slate-300">
                                 Status Distribution
                               </p>
                               {isLoadingPiDep ? (
@@ -8891,7 +9024,7 @@ export default function App() {
                                   />
                                 </div>
                               ) : piPlanningDepTefIssues.length === 0 ? (
-                                <div className="h-[130px] flex items-center justify-center text-[10px] text-slate-400 font-bold">
+                                <div className="h-[130px] flex items-center justify-center text-[10px] text-slate-400 font-bold dark:text-slate-300">
                                   No Tickets Found
                                 </div>
                               ) : (
@@ -8920,7 +9053,7 @@ export default function App() {
                                               month: "PI Planning",
                                               issues: data.issues,
                                               type:
-                                                "TEF Dependency Status: " +
+                                                "PT Dependency Status: " +
                                                 data.name,
                                             });
                                           }
@@ -8947,7 +9080,7 @@ export default function App() {
                                               props.payload[0].payload;
                                             return (
                                               <div className="bg-slate-900 border border-slate-700 p-2 rounded-lg shadow-2xl text-slate-200 text-[10px]">
-                                                <p className="font-black uppercase tracking-widest text-slate-400 mb-0.5">
+                                                <p className="font-black uppercase tracking-widest text-slate-400 mb-0.5 dark:text-slate-300">
                                                   {data.name}
                                                 </p>
                                                 <p className="font-bold">
@@ -8973,7 +9106,7 @@ export default function App() {
                               {/* Legend / Click filters */}
                               {!isLoadingPiDep &&
                                 depTefResolutionData.length > 0 && (
-                                  <div className="flex flex-wrap gap-x-2 gap-y-1 justify-center mt-2 w-full text-[9px] font-black text-slate-500">
+                                  <div className="flex flex-wrap gap-x-2 gap-y-1 justify-center mt-2 w-full text-[9px] font-black text-slate-500 dark:text-slate-300">
                                     {depTefResolutionData.map((entry, idx) => (
                                       <button
                                         key={"tef-dep-leg-" + idx}
@@ -8982,7 +9115,7 @@ export default function App() {
                                             month: "PI Planning",
                                             issues: entry.issues,
                                             type:
-                                              "TEF Dependency Status: " +
+                                              "PT Dependency Status: " +
                                               entry.name,
                                           })
                                         }
@@ -9008,7 +9141,7 @@ export default function App() {
                               setStickyMetric({
                                 month: "PI Planning",
                                 issues: piPlanningDepTefIssues,
-                                type: "TEF Dependency Q2 (Custom JQL)",
+                                type: "PT Dependency Q2 (Custom JQL)",
                               })
                             }
                             className="mt-6 w-full py-3 bg-slate-900 hover:bg-slate-800 text-white rounded-xl text-[10px] font-black uppercase tracking-widest transition-all hover:shadow-lg active:scale-[0.98]"
@@ -9021,8 +9154,8 @@ export default function App() {
                           </button>
                         </div>
 
-                        {/* HOPE Dependency Q2 Tickets */}
-                        <div className="bg-white p-6 rounded-3xl border border-slate-200 shadow-sm relative overflow-hidden group flex flex-col justify-between">
+                        {/* PT Dependency Q2 Tickets */}
+                        <div className="bg-white p-6 rounded-3xl border border-slate-200 shadow-sm relative overflow-hidden group flex flex-col justify-between dark:bg-slate-900 dark:border-slate-700">
                           <div className="absolute top-0 right-0 p-4 opacity-[0.03] -mr-4 -mt-4 transition-transform group-hover:scale-110 text-rose-600">
                             <Layers size={120} />
                           </div>
@@ -9031,7 +9164,7 @@ export default function App() {
                               <Layers size={24} />
                             </div>
                             <p className="text-sm font-black text-black uppercase tracking-wider mb-2">
-                              HOPE Dependency Q2
+                              PT Dependency Q2
                             </p>
                             {isLoadingPiDep ? (
                               <div className="h-10 flex items-center justify-start">
@@ -9039,7 +9172,7 @@ export default function App() {
                                   className="animate-spin text-rose-600 mr-2"
                                   size={20}
                                 />
-                                <span className="text-xs font-bold text-slate-400">
+                                <span className="text-xs font-bold text-slate-400 dark:text-slate-300">
                                   Loading...
                                 </span>
                               </div>
@@ -9048,15 +9181,15 @@ export default function App() {
                                 <h3 className="text-4xl font-black text-rose-800 tracking-tighter">
                                   {piPlanningDepHopeIssues.length}
                                 </h3>
-                                <span className="text-xs font-bold text-slate-400 uppercase tracking-widest">
+                                <span className="text-xs font-bold text-slate-400 uppercase tracking-widest dark:text-slate-300">
                                   Tickets
                                 </span>
                               </div>
                             )}
 
                             {/* Status Pie Chart */}
-                            <div className="mt-5 pt-5 border-t border-slate-100 flex flex-col items-center">
-                              <p className="text-[9px] font-black text-slate-400 uppercase tracking-widest mb-3 self-start">
+                            <div className="mt-5 pt-5 border-t border-slate-100 flex flex-col items-center dark:border-slate-800">
+                              <p className="text-[9px] font-black text-slate-400 uppercase tracking-widest mb-3 self-start dark:text-slate-300">
                                 Status Distribution
                               </p>
                               {isLoadingPiDep ? (
@@ -9067,7 +9200,7 @@ export default function App() {
                                   />
                                 </div>
                               ) : piPlanningDepHopeIssues.length === 0 ? (
-                                <div className="h-[130px] flex items-center justify-center text-[10px] text-slate-400 font-bold">
+                                <div className="h-[130px] flex items-center justify-center text-[10px] text-slate-400 font-bold dark:text-slate-300">
                                   No Tickets Found
                                 </div>
                               ) : (
@@ -9096,7 +9229,7 @@ export default function App() {
                                               month: "PI Planning",
                                               issues: data.issues,
                                               type:
-                                                "HOPE Dependency Status: " +
+                                                "PT Dependency Status: " +
                                                 data.name,
                                             });
                                           }
@@ -9123,7 +9256,7 @@ export default function App() {
                                               props.payload[0].payload;
                                             return (
                                               <div className="bg-slate-900 border border-slate-700 p-2 rounded-lg shadow-2xl text-slate-200 text-[10px]">
-                                                <p className="font-black uppercase tracking-widest text-slate-400 mb-0.5">
+                                                <p className="font-black uppercase tracking-widest text-slate-400 mb-0.5 dark:text-slate-300">
                                                   {data.name}
                                                 </p>
                                                 <p className="font-bold">
@@ -9149,7 +9282,7 @@ export default function App() {
                               {/* Legend / Click filters */}
                               {!isLoadingPiDep &&
                                 depHopeResolutionData.length > 0 && (
-                                  <div className="flex flex-wrap gap-x-2 gap-y-1 justify-center mt-2 w-full text-[9px] font-black text-slate-500">
+                                  <div className="flex flex-wrap gap-x-2 gap-y-1 justify-center mt-2 w-full text-[9px] font-black text-slate-500 dark:text-slate-300">
                                     {depHopeResolutionData.map((entry, idx) => (
                                       <button
                                         key={"hope-dep-leg-" + idx}
@@ -9158,7 +9291,7 @@ export default function App() {
                                             month: "PI Planning",
                                             issues: entry.issues,
                                             type:
-                                              "HOPE Dependency Status: " +
+                                              "PT Dependency Status: " +
                                               entry.name,
                                           })
                                         }
@@ -9184,7 +9317,7 @@ export default function App() {
                               setStickyMetric({
                                 month: "PI Planning",
                                 issues: piPlanningDepHopeIssues,
-                                type: "HOPE Dependency Q2 (Custom JQL)",
+                                type: "PT Dependency Q2 (Custom JQL)",
                               })
                             }
                             className="mt-6 w-full py-3 bg-slate-900 hover:bg-slate-800 text-white rounded-xl text-[10px] font-black uppercase tracking-widest transition-all hover:shadow-lg active:scale-[0.98]"
@@ -9197,8 +9330,8 @@ export default function App() {
                           </button>
                         </div>
 
-                        {/* CIP Dependency Q2 Tickets */}
-                        <div className="bg-white p-6 rounded-3xl border border-slate-200 shadow-sm relative overflow-hidden group flex flex-col justify-between">
+                        {/* PT Dependency Q2 Tickets */}
+                        <div className="bg-white p-6 rounded-3xl border border-slate-200 shadow-sm relative overflow-hidden group flex flex-col justify-between dark:bg-slate-900 dark:border-slate-700">
                           <div className="absolute top-0 right-0 p-4 opacity-[0.03] -mr-4 -mt-4 transition-transform group-hover:scale-110 text-cyan-600">
                             <Layers size={120} />
                           </div>
@@ -9207,7 +9340,7 @@ export default function App() {
                               <Layers size={24} />
                             </div>
                             <p className="text-sm font-black text-black uppercase tracking-wider mb-2">
-                              CIP Dependency Q2
+                              PT Dependency Q2
                             </p>
                             {isLoadingPiDep ? (
                               <div className="h-10 flex items-center justify-start">
@@ -9215,24 +9348,24 @@ export default function App() {
                                   className="animate-spin text-cyan-600 mr-2"
                                   size={20}
                                 />
-                                <span className="text-xs font-bold text-slate-400">
+                                <span className="text-xs font-bold text-slate-400 dark:text-slate-300">
                                   Loading...
                                 </span>
                               </div>
                             ) : (
                               <div className="flex items-baseline gap-3">
-                                <h3 className="text-4xl font-black text-slate-800 tracking-tighter">
+                                <h3 className="text-4xl font-black text-slate-800 tracking-tighter dark:text-slate-100">
                                   {piPlanningDepCipIssues.length}
                                 </h3>
-                                <span className="text-xs font-bold text-slate-400 uppercase tracking-widest">
+                                <span className="text-xs font-bold text-slate-400 uppercase tracking-widest dark:text-slate-300">
                                   Tickets
                                 </span>
                               </div>
                             )}
 
                             {/* Status Pie Chart */}
-                            <div className="mt-5 pt-5 border-t border-slate-100 flex flex-col items-center">
-                              <p className="text-[9px] font-black text-slate-400 uppercase tracking-widest mb-3 self-start">
+                            <div className="mt-5 pt-5 border-t border-slate-100 flex flex-col items-center dark:border-slate-800">
+                              <p className="text-[9px] font-black text-slate-400 uppercase tracking-widest mb-3 self-start dark:text-slate-300">
                                 Status Distribution
                               </p>
                               {isLoadingPiDep ? (
@@ -9243,7 +9376,7 @@ export default function App() {
                                   />
                                 </div>
                               ) : piPlanningDepCipIssues.length === 0 ? (
-                                <div className="h-[130px] flex items-center justify-center text-[10px] text-slate-400 font-bold">
+                                <div className="h-[130px] flex items-center justify-center text-[10px] text-slate-400 font-bold dark:text-slate-300">
                                   No Tickets Found
                                 </div>
                               ) : (
@@ -9272,7 +9405,7 @@ export default function App() {
                                               month: "PI Planning",
                                               issues: data.issues,
                                               type:
-                                                "CIP Dependency Status: " +
+                                                "PT Dependency Status: " +
                                                 data.name,
                                             });
                                           }
@@ -9299,7 +9432,7 @@ export default function App() {
                                               props.payload[0].payload;
                                             return (
                                               <div className="bg-slate-900 border border-slate-700 p-2 rounded-lg shadow-2xl text-slate-200 text-[10px]">
-                                                <p className="font-black uppercase tracking-widest text-slate-400 mb-0.5">
+                                                <p className="font-black uppercase tracking-widest text-slate-400 mb-0.5 dark:text-slate-300">
                                                   {data.name}
                                                 </p>
                                                 <p className="font-bold">
@@ -9325,7 +9458,7 @@ export default function App() {
                               {/* Legend / Click filters */}
                               {!isLoadingPiDep &&
                                 depCipResolutionData.length > 0 && (
-                                  <div className="flex flex-wrap gap-x-2 gap-y-1 justify-center mt-2 w-full text-[9px] font-black text-slate-500">
+                                  <div className="flex flex-wrap gap-x-2 gap-y-1 justify-center mt-2 w-full text-[9px] font-black text-slate-500 dark:text-slate-300">
                                     {depCipResolutionData.map((entry, idx) => (
                                       <button
                                         key={"cip-dep-leg-" + idx}
@@ -9334,7 +9467,7 @@ export default function App() {
                                             month: "PI Planning",
                                             issues: entry.issues,
                                             type:
-                                              "CIP Dependency Status: " +
+                                              "PT Dependency Status: " +
                                               entry.name,
                                           })
                                         }
@@ -9360,7 +9493,7 @@ export default function App() {
                               setStickyMetric({
                                 month: "PI Planning",
                                 issues: piPlanningDepCipIssues,
-                                type: "CIP Dependency Q2 (Custom JQL)",
+                                type: "PT Dependency Q2 (Custom JQL)",
                               })
                             }
                             className="mt-6 w-full py-3 bg-slate-900 hover:bg-slate-800 text-white rounded-xl text-[10px] font-black uppercase tracking-widest transition-all hover:shadow-lg active:scale-[0.98]"
@@ -9395,7 +9528,7 @@ export default function App() {
 
                       <div className="grid grid-cols-1">
                         {/* Unplanned ticket Q2/Q3 counter */}
-                        <div className="bg-white p-6 rounded-3xl border border-slate-200 shadow-sm relative overflow-hidden group flex flex-col md:flex-row items-center justify-between gap-6">
+                        <div className="bg-white p-6 rounded-3xl border border-slate-200 shadow-sm relative overflow-hidden group flex flex-col md:flex-row items-center justify-between gap-6 dark:bg-slate-900 dark:border-slate-700">
                           <div className="absolute top-0 right-0 p-4 opacity-[0.03] -mr-4 -mt-4 transition-transform group-hover:scale-110">
                             <BarChartIcon size={120} />
                           </div>
@@ -9407,7 +9540,7 @@ export default function App() {
                               <p className="text-sm font-black text-black uppercase tracking-wider mb-1">
                                 Unplanned ticket {isQ2Active ? "Q2" : "Q3"} Summary
                               </p>
-                              <p className="text-xs text-slate-500 font-medium leading-relaxed">
+                              <p className="text-xs text-slate-500 font-medium leading-relaxed dark:text-slate-300">
                                 Tracking for{" "}
                                 <span className="font-bold text-blue-600 font-mono">
                                   {isQ2Active ? "Unplanned_Q2_26_Infra" : "Unplanned_Q3_26_Infra"}
@@ -9416,10 +9549,10 @@ export default function App() {
                               </p>
                             </div>
                             <div className="flex items-baseline gap-2 shrink-0 bg-blue-50 px-4 py-2 border border-blue-100 rounded-2xl">
-                              <h3 className="text-3xl font-black text-slate-800 tracking-tighter">
+                              <h3 className="text-3xl font-black text-slate-800 tracking-tighter dark:text-slate-100">
                                 {unplannedInfraIssuesActive.length}
                               </h3>
-                              <span className="text-xs font-black text-slate-500 uppercase tracking-widest">
+                              <span className="text-xs font-black text-slate-500 uppercase tracking-widest dark:text-slate-300">
                                 Tickets
                               </span>
                             </div>
@@ -9441,12 +9574,12 @@ export default function App() {
 
                       {/* Unplanned Tickets by Stream and Resolution Pie Charts */}
                       <div className="grid grid-cols-1 xl:grid-cols-3 gap-6 mt-6 relative z-10 animate-in fade-in duration-300">
-                        {/* TEF Unplanned Resolution Chart */}
-                        <div className="bg-white p-6 rounded-3xl border border-slate-200 shadow-sm flex flex-col justify-between min-w-0">
+                        {/* PT Unplanned Resolution Chart */}
+                        <div className="bg-white p-6 rounded-3xl border border-slate-200 shadow-sm flex flex-col justify-between min-w-0 dark:bg-slate-900 dark:border-slate-700">
                           <div>
                             <div className="flex items-center justify-between mb-4">
                               <span className="text-sm font-black text-black uppercase tracking-wider">
-                                TEF Unplanned Resolution
+                                PT Unplanned Resolution
                               </span>
                               <span className="text-[10px] font-black px-2 py-0.5 bg-blue-50 text-blue-600 rounded-md border border-blue-100">
                                 {unplannedTefResolutionData.reduce((acc, curr) => acc + curr.value, 0)} Tickets
@@ -9455,7 +9588,7 @@ export default function App() {
 
                             <div className="w-full h-[155px]">
                               {unplannedTefResolutionData.length === 0 ? (
-                                <div className="w-full h-full flex flex-col items-center justify-center text-slate-400 font-bold text-xs gap-1">
+                                <div className="w-full h-full flex flex-col items-center justify-center text-slate-400 font-bold text-xs gap-1 dark:text-slate-300">
                                   <span>📁</span>
                                   <span>No Unplanned Tickets</span>
                                 </div>
@@ -9476,7 +9609,7 @@ export default function App() {
                                           setStickyMetric({
                                             month: "Global",
                                             issues: data.issues,
-                                            type: "TEF Unplanned: " + data.name,
+                                            type: "PT Unplanned: " + data.name,
                                           });
                                         }
                                       }}
@@ -9496,7 +9629,7 @@ export default function App() {
                                           const total = unplannedTefResolutionData.reduce((acc, curr) => acc + curr.value, 0);
                                           return (
                                             <div className="bg-slate-900 border border-slate-700 p-2 rounded-lg shadow-2xl text-slate-200 text-[10px]">
-                                              <p className="font-black uppercase tracking-widest text-slate-500 mb-1">
+                                              <p className="font-black uppercase tracking-widest text-slate-500 mb-1 dark:text-slate-300">
                                                 {data.name}
                                               </p>
                                               <div className="flex justify-between gap-4">
@@ -9520,7 +9653,7 @@ export default function App() {
 
                             {/* Custom compact legend under pie */}
                             {unplannedTefResolutionData.length > 0 && (
-                              <div className="flex flex-wrap gap-x-2 gap-y-1 justify-center mt-3 text-[9px] font-black text-slate-500">
+                              <div className="flex flex-wrap gap-x-2 gap-y-1 justify-center mt-3 text-[9px] font-black text-slate-500 dark:text-slate-300">
                                 {unplannedTefResolutionData.map((entry, idx) => (
                                   <button
                                     key={"tef-unplanned-leg-" + idx}
@@ -9528,7 +9661,7 @@ export default function App() {
                                       setStickyMetric({
                                         month: "Global",
                                         issues: entry.issues,
-                                        type: "TEF Unplanned: " + entry.name,
+                                        type: "PT Unplanned: " + entry.name,
                                       })
                                     }
                                     className="flex items-center gap-1 hover:text-blue-600 transition-colors cursor-pointer"
@@ -9551,24 +9684,24 @@ export default function App() {
                               setStickyMetric({
                                 month: "Global",
                                 issues: unplannedTefResolutionData.flatMap((d) => d.issues || []),
-                                type: "TEF Unplanned Tickets (Total)",
+                                type: "PT Unplanned Tickets (Total)",
                               })
                             }
-                            className="mt-4 w-full py-2 bg-slate-50 hover:bg-slate-100 text-slate-700 hover:text-slate-900 border border-slate-100 rounded-xl text-[9px] font-black uppercase tracking-widest transition-all cursor-pointer"
+                            className="mt-4 w-full py-2 bg-slate-50 hover:bg-slate-100 text-slate-700 hover:text-slate-900 border border-slate-100 rounded-xl text-[9px] font-black uppercase tracking-widest transition-all cursor-pointer dark:bg-slate-900 dark:border-slate-800 dark:text-slate-200"
                             disabled={
                               unplannedTefResolutionData.reduce((acc, curr) => acc + curr.value, 0) === 0
                             }
                           >
-                            Explore TEF Unplanned
+                            Explore PT Unplanned
                           </button>
                         </div>
 
-                        {/* HOPE Unplanned Resolution Chart */}
-                        <div className="bg-white p-6 rounded-3xl border border-slate-200 shadow-sm flex flex-col justify-between min-w-0">
+                        {/* PT Unplanned Resolution Chart */}
+                        <div className="bg-white p-6 rounded-3xl border border-slate-200 shadow-sm flex flex-col justify-between min-w-0 dark:bg-slate-900 dark:border-slate-700">
                           <div>
                             <div className="flex items-center justify-between mb-4">
                               <span className="text-sm font-black text-black uppercase tracking-wider">
-                                HOPE Unplanned Resolution
+                                PT Unplanned Resolution
                               </span>
                               <span className="text-[10px] font-black px-2 py-0.5 bg-rose-50 text-rose-600 rounded-md border border-rose-100">
                                 {unplannedHopeResolutionData.reduce((acc, curr) => acc + curr.value, 0)} Tickets
@@ -9577,7 +9710,7 @@ export default function App() {
 
                             <div className="w-full h-[155px]">
                               {unplannedHopeResolutionData.length === 0 ? (
-                                <div className="w-full h-full flex flex-col items-center justify-center text-slate-400 font-bold text-xs gap-1">
+                                <div className="w-full h-full flex flex-col items-center justify-center text-slate-400 font-bold text-xs gap-1 dark:text-slate-300">
                                   <span>📁</span>
                                   <span>No Unplanned Tickets</span>
                                 </div>
@@ -9598,7 +9731,7 @@ export default function App() {
                                           setStickyMetric({
                                             month: "Global",
                                             issues: data.issues,
-                                            type: "HOPE Unplanned: " + data.name,
+                                            type: "PT Unplanned: " + data.name,
                                           });
                                         }
                                       }}
@@ -9618,7 +9751,7 @@ export default function App() {
                                           const total = unplannedHopeResolutionData.reduce((acc, curr) => acc + curr.value, 0);
                                           return (
                                             <div className="bg-slate-900 border border-slate-700 p-2 rounded-lg shadow-2xl text-slate-200 text-[10px]">
-                                              <p className="font-black uppercase tracking-widest text-slate-500 mb-1">
+                                              <p className="font-black uppercase tracking-widest text-slate-500 mb-1 dark:text-slate-300">
                                                 {data.name}
                                               </p>
                                               <div className="flex justify-between gap-4">
@@ -9642,7 +9775,7 @@ export default function App() {
 
                             {/* Custom compact legend under pie */}
                             {unplannedHopeResolutionData.length > 0 && (
-                              <div className="flex flex-wrap gap-x-2 gap-y-1 justify-center mt-3 text-[9px] font-black text-slate-500">
+                              <div className="flex flex-wrap gap-x-2 gap-y-1 justify-center mt-3 text-[9px] font-black text-slate-500 dark:text-slate-300">
                                 {unplannedHopeResolutionData.map((entry, idx) => (
                                   <button
                                     key={"hope-unplanned-leg-" + idx}
@@ -9650,7 +9783,7 @@ export default function App() {
                                       setStickyMetric({
                                         month: "Global",
                                         issues: entry.issues,
-                                        type: "HOPE Unplanned: " + entry.name,
+                                        type: "PT Unplanned: " + entry.name,
                                       })
                                     }
                                     className="flex items-center gap-1 hover:text-rose-600 transition-colors cursor-pointer"
@@ -9673,24 +9806,24 @@ export default function App() {
                               setStickyMetric({
                                 month: "Global",
                                 issues: unplannedHopeResolutionData.flatMap((d) => d.issues || []),
-                                type: "HOPE Unplanned Tickets (Total)",
+                                type: "PT Unplanned Tickets (Total)",
                               })
                             }
-                            className="mt-4 w-full py-2 bg-slate-50 hover:bg-slate-100 text-slate-700 hover:text-slate-900 border border-slate-100 rounded-xl text-[9px] font-black uppercase tracking-widest transition-all cursor-pointer"
+                            className="mt-4 w-full py-2 bg-slate-50 hover:bg-slate-100 text-slate-700 hover:text-slate-900 border border-slate-100 rounded-xl text-[9px] font-black uppercase tracking-widest transition-all cursor-pointer dark:bg-slate-900 dark:border-slate-800 dark:text-slate-200"
                             disabled={
                               unplannedHopeResolutionData.reduce((acc, curr) => acc + curr.value, 0) === 0
                             }
                           >
-                            Explore HOPE Unplanned
+                            Explore PT Unplanned
                           </button>
                         </div>
 
-                        {/* CIP Unplanned Resolution Chart */}
-                        <div className="bg-white p-6 rounded-3xl border border-slate-200 shadow-sm flex flex-col justify-between min-w-0">
+                        {/* PT Unplanned Resolution Chart */}
+                        <div className="bg-white p-6 rounded-3xl border border-slate-200 shadow-sm flex flex-col justify-between min-w-0 dark:bg-slate-900 dark:border-slate-700">
                           <div>
                             <div className="flex items-center justify-between mb-4">
                               <span className="text-sm font-black text-black uppercase tracking-wider">
-                                CIP Unplanned Resolution
+                                PT Unplanned Resolution
                               </span>
                               <span className="text-[10px] font-black px-2 py-0.5 bg-cyan-50 text-cyan-600 rounded-md border border-cyan-100">
                                 {unplannedCipResolutionData.reduce((acc, curr) => acc + curr.value, 0)} Tickets
@@ -9699,7 +9832,7 @@ export default function App() {
 
                             <div className="w-full h-[155px]">
                               {unplannedCipResolutionData.length === 0 ? (
-                                <div className="w-full h-full flex flex-col items-center justify-center text-slate-400 font-bold text-xs gap-1">
+                                <div className="w-full h-full flex flex-col items-center justify-center text-slate-400 font-bold text-xs gap-1 dark:text-slate-300">
                                   <span>📁</span>
                                   <span>No Unplanned Tickets</span>
                                 </div>
@@ -9720,7 +9853,7 @@ export default function App() {
                                           setStickyMetric({
                                             month: "Global",
                                             issues: data.issues,
-                                            type: "CIP Unplanned: " + data.name,
+                                            type: "PT Unplanned: " + data.name,
                                           });
                                         }
                                       }}
@@ -9740,7 +9873,7 @@ export default function App() {
                                           const total = unplannedCipResolutionData.reduce((acc, curr) => acc + curr.value, 0);
                                           return (
                                             <div className="bg-slate-900 border border-slate-700 p-2 rounded-lg shadow-2xl text-slate-200 text-[10px]">
-                                              <p className="font-black uppercase tracking-widest text-slate-500 mb-1">
+                                              <p className="font-black uppercase tracking-widest text-slate-500 mb-1 dark:text-slate-300">
                                                 {data.name}
                                               </p>
                                               <div className="flex justify-between gap-4">
@@ -9764,7 +9897,7 @@ export default function App() {
 
                             {/* Custom compact legend under pie */}
                             {unplannedCipResolutionData.length > 0 && (
-                              <div className="flex flex-wrap gap-x-2 gap-y-1 justify-center mt-3 text-[9px] font-black text-slate-500">
+                              <div className="flex flex-wrap gap-x-2 gap-y-1 justify-center mt-3 text-[9px] font-black text-slate-500 dark:text-slate-300">
                                 {unplannedCipResolutionData.map((entry, idx) => (
                                   <button
                                     key={"cip-unplanned-leg-" + idx}
@@ -9772,7 +9905,7 @@ export default function App() {
                                       setStickyMetric({
                                         month: "Global",
                                         issues: entry.issues,
-                                        type: "CIP Unplanned: " + entry.name,
+                                        type: "PT Unplanned: " + entry.name,
                                       })
                                     }
                                     className="flex items-center gap-1 hover:text-cyan-600 transition-colors cursor-pointer"
@@ -9795,22 +9928,22 @@ export default function App() {
                               setStickyMetric({
                                 month: "Global",
                                 issues: unplannedCipResolutionData.flatMap((d) => d.issues || []),
-                                type: "CIP Unplanned Tickets (Total)",
+                                type: "PT Unplanned Tickets (Total)",
                               })
                             }
-                            className="mt-4 w-full py-2 bg-slate-50 hover:bg-slate-100 text-slate-700 hover:text-slate-900 border border-slate-100 rounded-xl text-[9px] font-black uppercase tracking-widest transition-all cursor-pointer"
+                            className="mt-4 w-full py-2 bg-slate-50 hover:bg-slate-100 text-slate-700 hover:text-slate-900 border border-slate-100 rounded-xl text-[9px] font-black uppercase tracking-widest transition-all cursor-pointer dark:bg-slate-900 dark:border-slate-800 dark:text-slate-200"
                             disabled={
                               unplannedCipResolutionData.reduce((acc, curr) => acc + curr.value, 0) === 0
                             }
                           >
-                            Explore CIP Unplanned
+                            Explore PT Unplanned
                           </button>
                         </div>
                       </div>
 
                       <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mt-6">
                         {/* Unplanned tickets by Resolution Chart */}
-                        <div className="bg-white p-6 rounded-3xl border border-slate-200 shadow-sm flex flex-col items-center justify-between">
+                        <div className="bg-white p-6 rounded-3xl border border-slate-200 shadow-sm flex flex-col items-center justify-between dark:bg-slate-900 dark:border-slate-700">
                           <p className="text-sm font-black text-black uppercase tracking-wider mb-4">
                             Unplanned tickets by Resolution
                           </p>
@@ -9857,7 +9990,7 @@ export default function App() {
                                       const data = props.payload[0].payload;
                                       return (
                                         <div className="bg-slate-900 border border-slate-700 p-2 rounded-lg shadow-2xl text-slate-200 text-[10px]">
-                                          <p className="font-black uppercase tracking-widest text-slate-500 mb-1">
+                                          <p className="font-black uppercase tracking-widest text-slate-500 mb-1 dark:text-slate-300">
                                             {data.name}
                                           </p>
                                           <div className="flex justify-between gap-4">
@@ -9903,7 +10036,7 @@ export default function App() {
                         </div>
 
                         {/* Unplanned Tickets by Issue Type Chart */}
-                        <div className="bg-white p-6 rounded-3xl border border-slate-200 shadow-sm flex flex-col items-center justify-between">
+                        <div className="bg-white p-6 rounded-3xl border border-slate-200 shadow-sm flex flex-col items-center justify-between dark:bg-slate-900 dark:border-slate-700">
                           <p className="text-sm font-black text-black uppercase tracking-wider mb-4">
                             Unplanned Tickets by Issue
                           </p>
@@ -9950,7 +10083,7 @@ export default function App() {
                                       const data = props.payload[0].payload;
                                       return (
                                         <div className="bg-slate-900 border border-slate-700 p-2 rounded-lg shadow-2xl text-slate-200 text-[10px]">
-                                          <p className="font-black uppercase tracking-widest text-slate-500 mb-1">
+                                          <p className="font-black uppercase tracking-widest text-slate-500 mb-1 dark:text-slate-300">
                                             {data.name}
                                           </p>
                                           <div className="flex justify-between gap-4">
@@ -10034,13 +10167,13 @@ export default function App() {
                                       type: "Linked to " + plannedTicketsParentKey,
                                     })
                                   }
-                                  className="bg-white p-8 rounded-3xl border border-blue-100 shadow-sm transition-all hover:shadow-xl hover:-translate-y-1 cursor-pointer group w-full"
+                                  className="bg-white p-8 rounded-3xl border border-blue-100 shadow-sm transition-all hover:shadow-xl hover:-translate-y-1 cursor-pointer group w-full dark:bg-slate-900"
                                 >
                                   <p className="text-sm font-black text-black uppercase tracking-wider mb-3 group-hover:text-blue-600 transition-colors">
                                     Total Planned tickets {qLabel}
                                   </p>
                                   <div className="flex items-baseline gap-2">
-                                    <p className="text-5xl font-black text-slate-800 tracking-tighter">
+                                    <p className="text-5xl font-black text-slate-800 tracking-tighter dark:text-slate-100">
                                       {isLoadingPlannedTickets ? (
                                         <RefreshCw
                                           className="animate-spin text-blue-600"
@@ -10050,7 +10183,7 @@ export default function App() {
                                         plannedTicketsTotal
                                       )}
                                     </p>
-                                    <span className="text-sm font-bold text-slate-400 uppercase tracking-widest">
+                                    <span className="text-sm font-bold text-slate-400 uppercase tracking-widest dark:text-slate-300">
                                       Tickets
                                     </span>
                                   </div>
@@ -10068,16 +10201,16 @@ export default function App() {
                                           " after 03/04/2026",
                                       })
                                     }
-                                    className="bg-white p-8 rounded-3xl border border-blue-100 shadow-sm transition-all hover:shadow-xl hover:-translate-y-1 cursor-pointer group w-full"
+                                    className="bg-white p-8 rounded-3xl border border-blue-100 shadow-sm transition-all hover:shadow-xl hover:-translate-y-1 cursor-pointer group w-full dark:bg-slate-900"
                                   >
                                     <p className="text-sm font-black text-black uppercase tracking-wider mb-3 group-hover:text-blue-600 transition-colors">
                                       Linked after 03/04/2026
                                     </p>
                                     <div className="flex items-baseline gap-2">
-                                      <p className="text-5xl font-black text-slate-800 tracking-tighter">
+                                      <p className="text-5xl font-black text-slate-800 tracking-tighter dark:text-slate-100">
                                         {linkedAfterDateIssues.length}
                                       </p>
-                                      <span className="text-sm font-bold text-slate-400 uppercase tracking-widest">
+                                      <span className="text-sm font-bold text-slate-400 uppercase tracking-widest dark:text-slate-300">
                                         Tickets
                                       </span>
                                     </div>
@@ -10085,13 +10218,13 @@ export default function App() {
                                 )}
 
                               {!isQ2 && (
-                                <div className="bg-white rounded-3xl border border-blue-100 shadow-sm overflow-hidden xl:col-span-2">
+                                <div className="bg-white rounded-3xl border border-blue-100 shadow-sm overflow-hidden xl:col-span-2 dark:bg-slate-900">
                                   <div className="px-6 py-5 border-b border-blue-50 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                                     <div>
                                       <p className="text-sm font-black text-black uppercase tracking-wider">
                                         Linked SYST-9216 Tickets
                                       </p>
-                                      <p className="text-[11px] font-bold text-slate-400 mt-1">
+                                      <p className="text-[11px] font-bold text-slate-400 mt-1 dark:text-slate-300">
                                         Issues fetched from Jira links on {plannedTicketsParentKey}.
                                       </p>
                                     </div>
@@ -10111,11 +10244,11 @@ export default function App() {
                                       {plannedTicketsError}
                                     </div>
                                   ) : linkedIssuesData.length === 0 ? (
-                                    <div className="p-8 text-center text-slate-400 text-xs font-black uppercase tracking-widest">
+                                    <div className="p-8 text-center text-slate-400 text-xs font-black uppercase tracking-widest dark:text-slate-300">
                                       No linked tickets found for {plannedTicketsParentKey}.
                                     </div>
                                   ) : (
-                                    <div className="divide-y divide-slate-100 max-h-[420px] overflow-y-auto">
+                                    <div className="divide-y divide-slate-100 max-h-[420px] overflow-y-auto dark:divide-slate-800">
                                       {linkedIssuesData.map((issue) => {
                                         const statusName = issue.fields?.status?.name || "Unknown";
                                         const assigneeName =
@@ -10151,14 +10284,14 @@ export default function App() {
                                                   >
                                                     {issue.key}
                                                   </a>
-                                                  <span className="px-2 py-0.5 bg-slate-100 text-slate-500 rounded-md text-[9px] font-black uppercase tracking-widest">
+                                                  <span className="px-2 py-0.5 bg-slate-100 text-slate-500 rounded-md text-[9px] font-black uppercase tracking-widest dark:text-slate-300">
                                                     {projectKey}
                                                   </span>
                                                   <span className="px-2 py-0.5 bg-emerald-50 text-emerald-600 rounded-md text-[9px] font-black uppercase tracking-widest border border-emerald-100">
                                                     {resolutionName}
                                                   </span>
                                                 </div>
-                                                <p className="text-sm font-bold text-slate-800 group-hover:text-blue-900 line-clamp-2">
+                                                <p className="text-sm font-bold text-slate-800 group-hover:text-blue-900 line-clamp-2 dark:text-slate-100">
                                                   {issue.fields?.summary || "No summary"}
                                                 </p>
                                               </div>
@@ -10166,7 +10299,7 @@ export default function App() {
                                                 <span className="px-2.5 py-1 bg-blue-50 text-blue-600 rounded-lg border border-blue-100">
                                                   {statusName}
                                                 </span>
-                                                <span className="px-2.5 py-1 bg-slate-50 text-slate-600 rounded-lg border border-slate-100">
+                                                <span className="px-2.5 py-1 bg-slate-50 text-slate-600 rounded-lg border border-slate-100 dark:bg-slate-900 dark:border-slate-800 dark:text-slate-300">
                                                   {assigneeName}
                                                 </span>
                                                 <span className="px-2.5 py-1 bg-amber-50 text-amber-600 rounded-lg border border-amber-100">
@@ -10180,13 +10313,13 @@ export default function App() {
                                                 {labels.slice(0, 4).map((label, idx) => (
                                                   <span
                                                     key={`${issue.key}-planned-label-${idx}`}
-                                                    className="px-2 py-0.5 bg-slate-50 text-slate-400 rounded-md text-[9px] font-black uppercase tracking-widest border border-slate-100"
+                                                    className="px-2 py-0.5 bg-slate-50 text-slate-400 rounded-md text-[9px] font-black uppercase tracking-widest border border-slate-100 dark:bg-slate-900 dark:border-slate-800 dark:text-slate-300"
                                                   >
                                                     {label}
                                                   </span>
                                                 ))}
                                                 {labels.length > 4 && (
-                                                  <span className="px-2 py-0.5 text-slate-400 text-[9px] font-black uppercase tracking-widest">
+                                                  <span className="px-2 py-0.5 text-slate-400 text-[9px] font-black uppercase tracking-widest dark:text-slate-300">
                                                     +{labels.length - 4} labels
                                                   </span>
                                                 )}
@@ -10203,12 +10336,12 @@ export default function App() {
 
                               {/* Project Breakdown for Planned Cards */}
                               <div className="pt-8 border-t border-blue-100/50 grid grid-cols-1 xl:grid-cols-3 gap-6 relative z-10 animate-in fade-in duration-300">
-                                {/* TEF Planned Chart */}
-                                <div className="bg-white p-6 rounded-3xl border border-blue-100 shadow-sm flex flex-col justify-between">
+                                {/* PT Planned Chart */}
+                                <div className="bg-white p-6 rounded-3xl border border-blue-100 shadow-sm flex flex-col justify-between dark:bg-slate-900">
                                   <div>
                                     <div className="flex items-center justify-between mb-4">
                                       <span className="text-sm font-black text-black uppercase tracking-wider">
-                                        TEF Planned Resolution
+                                        PT Planned Resolution
                                       </span>
                                       <span className="text-[10px] font-black px-2 py-0.5 bg-blue-50 text-blue-600 rounded-md border border-blue-100">
                                         {plannedProjectStats.tef.total} Tickets
@@ -10239,10 +10372,10 @@ export default function App() {
                                                 data.issues.length > 0
                                               ) {
                                                 setStickyMetric({
-                                                  month: `${qLabel} Planned (TEF)`,
+                                                  month: `${qLabel} Planned (PT)`,
                                                   issues: data.issues,
                                                   type:
-                                                    "TEF Planned Resolution: " +
+                                                    "PT Planned Resolution: " +
                                                     data.name,
                                                 });
                                               }
@@ -10271,7 +10404,7 @@ export default function App() {
                                                   props.payload[0].payload;
                                                 return (
                                                   <div className="bg-slate-900 border border-slate-700 p-2 rounded-lg shadow-2xl text-slate-200 text-[10px]">
-                                                    <p className="font-black uppercase tracking-widest text-slate-400 mb-0.5">
+                                                    <p className="font-black uppercase tracking-widest text-slate-400 mb-0.5 dark:text-slate-300">
                                                       {data.name}
                                                     </p>
                                                     <p className="font-bold">
@@ -10296,17 +10429,17 @@ export default function App() {
 
                                     {/* Custom compact legend under pie */}
                                     {plannedProjectStats.tef.total > 0 && (
-                                      <div className="flex flex-wrap gap-x-2 gap-y-1 justify-center mt-3 text-[9px] font-black text-slate-500">
+                                      <div className="flex flex-wrap gap-x-2 gap-y-1 justify-center mt-3 text-[9px] font-black text-slate-500 dark:text-slate-300">
                                         {plannedProjectStats.tef.pieData.map(
                                           (entry, idx) => (
                                             <button
                                               key={"tef-planned-leg-" + idx}
                                               onClick={() =>
                                                 setStickyMetric({
-                                                  month: `${qLabel} Planned (TEF)`,
+                                                  month: `${qLabel} Planned (PT)`,
                                                   issues: entry.issues,
                                                   type:
-                                                    "TEF Planned Resolution: " +
+                                                    "PT Planned Resolution: " +
                                                     entry.name,
                                                 })
                                               }
@@ -10331,26 +10464,26 @@ export default function App() {
                                   <button
                                     onClick={() =>
                                       setStickyMetric({
-                                        month: `${qLabel} Planned (TEF)`,
+                                        month: `${qLabel} Planned (PT)`,
                                         issues: plannedProjectStats.tef.issues,
-                                        type: "TEF Planned Tickets (Total)",
+                                        type: "PT Planned Tickets (Total)",
                                       })
                                     }
-                                    className="mt-4 w-full py-2 bg-slate-50 hover:bg-slate-100 text-slate-700 hover:text-slate-900 border border-slate-100 rounded-xl text-[9px] font-black uppercase tracking-widest transition-all cursor-pointer"
+                                    className="mt-4 w-full py-2 bg-slate-50 hover:bg-slate-100 text-slate-700 hover:text-slate-900 border border-slate-100 rounded-xl text-[9px] font-black uppercase tracking-widest transition-all cursor-pointer dark:bg-slate-900 dark:border-slate-800 dark:text-slate-200"
                                     disabled={
                                       plannedProjectStats.tef.total === 0
                                     }
                                   >
-                                    Explore TEF
+                                    Explore PT
                                   </button>
                                 </div>
 
-                                {/* HOPE Planned Chart */}
-                                <div className="bg-white p-6 rounded-3xl border border-blue-100 shadow-sm flex flex-col justify-between">
+                                {/* PT Planned Chart */}
+                                <div className="bg-white p-6 rounded-3xl border border-blue-100 shadow-sm flex flex-col justify-between dark:bg-slate-900">
                                   <div>
                                     <div className="flex items-center justify-between mb-4">
                                       <span className="text-sm font-black text-black uppercase tracking-wider">
-                                        HOPE Planned Resolution
+                                        PT Planned Resolution
                                       </span>
                                       <span className="text-[10px] font-black px-2 py-0.5 bg-rose-50 text-rose-600 rounded-md border border-rose-100">
                                         {plannedProjectStats.hope.total} Tickets
@@ -10381,10 +10514,10 @@ export default function App() {
                                                 data.issues.length > 0
                                               ) {
                                                 setStickyMetric({
-                                                  month: `${qLabel} Planned (HOPE)`,
+                                                  month: `${qLabel} Planned (PT)`,
                                                   issues: data.issues,
                                                   type:
-                                                    "HOPE Planned Resolution: " +
+                                                    "PT Planned Resolution: " +
                                                     data.name,
                                                 });
                                               }
@@ -10413,7 +10546,7 @@ export default function App() {
                                                   props.payload[0].payload;
                                                 return (
                                                   <div className="bg-slate-900 border border-slate-700 p-2 rounded-lg shadow-2xl text-slate-200 text-[10px]">
-                                                    <p className="font-black uppercase tracking-widest text-slate-400 mb-0.5">
+                                                    <p className="font-black uppercase tracking-widest text-slate-400 mb-0.5 dark:text-slate-300">
                                                       {data.name}
                                                     </p>
                                                     <p className="font-bold">
@@ -10438,17 +10571,17 @@ export default function App() {
 
                                     {/* Custom compact legend under pie */}
                                     {plannedProjectStats.hope.total > 0 && (
-                                      <div className="flex flex-wrap gap-x-2 gap-y-1 justify-center mt-3 text-[9px] font-black text-slate-500">
+                                      <div className="flex flex-wrap gap-x-2 gap-y-1 justify-center mt-3 text-[9px] font-black text-slate-500 dark:text-slate-300">
                                         {plannedProjectStats.hope.pieData.map(
                                           (entry, idx) => (
                                             <button
                                               key={"hope-planned-leg-" + idx}
                                               onClick={() =>
                                                 setStickyMetric({
-                                                  month: `${qLabel} Planned (HOPE)`,
+                                                  month: `${qLabel} Planned (PT)`,
                                                   issues: entry.issues,
                                                   type:
-                                                    "HOPE Planned Resolution: " +
+                                                    "PT Planned Resolution: " +
                                                     entry.name,
                                                 })
                                               }
@@ -10473,26 +10606,26 @@ export default function App() {
                                   <button
                                     onClick={() =>
                                       setStickyMetric({
-                                        month: `${qLabel} Planned (HOPE)`,
+                                        month: `${qLabel} Planned (PT)`,
                                         issues: plannedProjectStats.hope.issues,
-                                        type: "HOPE Planned Tickets (Total)",
+                                        type: "PT Planned Tickets (Total)",
                                       })
                                     }
-                                    className="mt-4 w-full py-2 bg-slate-50 hover:bg-slate-100 text-slate-700 hover:text-slate-900 border border-slate-100 rounded-xl text-[9px] font-black uppercase tracking-widest transition-all cursor-pointer"
+                                    className="mt-4 w-full py-2 bg-slate-50 hover:bg-slate-100 text-slate-700 hover:text-slate-900 border border-slate-100 rounded-xl text-[9px] font-black uppercase tracking-widest transition-all cursor-pointer dark:bg-slate-900 dark:border-slate-800 dark:text-slate-200"
                                     disabled={
                                       plannedProjectStats.hope.total === 0
                                     }
                                   >
-                                    Explore HOPE
+                                    Explore PT
                                   </button>
                                 </div>
 
-                                {/* CIP Planned Chart */}
-                                <div className="bg-white p-6 rounded-3xl border border-blue-100 shadow-sm flex flex-col justify-between">
+                                {/* PT Planned Chart */}
+                                <div className="bg-white p-6 rounded-3xl border border-blue-100 shadow-sm flex flex-col justify-between dark:bg-slate-900">
                                   <div>
                                     <div className="flex items-center justify-between mb-4">
                                       <span className="text-sm font-black text-black uppercase tracking-wider">
-                                        CIP Planned Resolution
+                                        PT Planned Resolution
                                       </span>
                                       <span className="text-[10px] font-black px-2 py-0.5 bg-cyan-50 text-cyan-600 rounded-md border border-cyan-100">
                                         {plannedProjectStats.cip.total} Tickets
@@ -10523,10 +10656,10 @@ export default function App() {
                                                 data.issues.length > 0
                                               ) {
                                                 setStickyMetric({
-                                                  month: `${qLabel} Planned (CIP)`,
+                                                  month: `${qLabel} Planned (PT)`,
                                                   issues: data.issues,
                                                   type:
-                                                    "CIP Planned Resolution: " +
+                                                    "PT Planned Resolution: " +
                                                     data.name,
                                                 });
                                               }
@@ -10555,7 +10688,7 @@ export default function App() {
                                                   props.payload[0].payload;
                                                 return (
                                                   <div className="bg-slate-900 border border-slate-700 p-2 rounded-lg shadow-2xl text-slate-200 text-[10px]">
-                                                    <p className="font-black uppercase tracking-widest text-slate-400 mb-0.5">
+                                                    <p className="font-black uppercase tracking-widest text-slate-400 mb-0.5 dark:text-slate-300">
                                                       {data.name}
                                                     </p>
                                                     <p className="font-bold">
@@ -10580,17 +10713,17 @@ export default function App() {
 
                                     {/* Custom compact legend under pie */}
                                     {plannedProjectStats.cip.total > 0 && (
-                                      <div className="flex flex-wrap gap-x-2 gap-y-1 justify-center mt-3 text-[9px] font-black text-slate-500">
+                                      <div className="flex flex-wrap gap-x-2 gap-y-1 justify-center mt-3 text-[9px] font-black text-slate-500 dark:text-slate-300">
                                         {plannedProjectStats.cip.pieData.map(
                                           (entry, idx) => (
                                             <button
                                               key={"cip-planned-leg-" + idx}
                                               onClick={() =>
                                                 setStickyMetric({
-                                                  month: `${qLabel} Planned (CIP)`,
+                                                  month: `${qLabel} Planned (PT)`,
                                                   issues: entry.issues,
                                                   type:
-                                                    "CIP Planned Resolution: " +
+                                                    "PT Planned Resolution: " +
                                                     entry.name,
                                                 })
                                               }
@@ -10615,17 +10748,17 @@ export default function App() {
                                   <button
                                     onClick={() =>
                                       setStickyMetric({
-                                        month: `${qLabel} Planned (CIP)`,
+                                        month: `${qLabel} Planned (PT)`,
                                         issues: plannedProjectStats.cip.issues,
-                                        type: "CIP Planned Tickets (Total)",
+                                        type: "PT Planned Tickets (Total)",
                                       })
                                     }
-                                    className="mt-4 w-full py-2 bg-slate-50 hover:bg-slate-100 text-slate-700 hover:text-slate-900 border border-slate-100 rounded-xl text-[9px] font-black uppercase tracking-widest transition-all cursor-pointer"
+                                    className="mt-4 w-full py-2 bg-slate-50 hover:bg-slate-100 text-slate-700 hover:text-slate-900 border border-slate-100 rounded-xl text-[9px] font-black uppercase tracking-widest transition-all cursor-pointer dark:bg-slate-900 dark:border-slate-800 dark:text-slate-200"
                                     disabled={
                                       plannedProjectStats.cip.total === 0
                                     }
                                   >
-                                    Explore CIP
+                                    Explore PT
                                   </button>
                                 </div>
                               </div>
@@ -10635,32 +10768,16 @@ export default function App() {
                                   {[
                                     {
                                       id: "tef",
-                                      label: "TEF",
+                                      label: "PT",
                                       stats: plannedProjectStats.tef,
                                       badgeClass:
                                         "bg-blue-50 text-blue-600 border-blue-100",
                                       hoverClass: "hover:text-blue-600",
                                     },
-                                    {
-                                      id: "cip",
-                                      label: "CIP",
-                                      stats: plannedProjectStats.cip,
-                                      badgeClass:
-                                        "bg-cyan-50 text-cyan-600 border-cyan-100",
-                                      hoverClass: "hover:text-cyan-600",
-                                    },
-                                    {
-                                      id: "hope",
-                                      label: "HOPE",
-                                      stats: plannedProjectStats.hope,
-                                      badgeClass:
-                                        "bg-rose-50 text-rose-600 border-rose-100",
-                                      hoverClass: "hover:text-rose-600",
-                                    },
                                   ].map((project) => (
                                     <div
                                       key={`${project.id}-planned-type-chart`}
-                                      className="bg-white p-6 rounded-3xl border border-blue-100 shadow-sm flex flex-col justify-between"
+                                      className="bg-white p-6 rounded-3xl border border-blue-100 shadow-sm flex flex-col justify-between dark:bg-slate-900"
                                     >
                                       <div>
                                         <div className="flex items-center justify-between mb-4">
@@ -10676,7 +10793,7 @@ export default function App() {
 
                                         <div className="w-full h-[180px]">
                                           {project.stats.issueTypeData.length === 0 ? (
-                                            <div className="h-full flex items-center justify-center text-[10px] text-slate-400 font-black uppercase tracking-widest bg-slate-50 border border-dashed border-slate-200 rounded-2xl">
+                                            <div className="h-full flex items-center justify-center text-[10px] text-slate-400 font-black uppercase tracking-widest bg-slate-50 border border-dashed border-slate-200 rounded-2xl dark:bg-slate-900 dark:border-slate-700 dark:text-slate-300">
                                               No issue types
                                             </div>
                                           ) : (
@@ -10734,7 +10851,7 @@ export default function App() {
                                                         props.payload[0].payload;
                                                       return (
                                                         <div className="bg-slate-900 border border-slate-700 p-2 rounded-lg shadow-2xl text-slate-200 text-[10px]">
-                                                          <p className="font-black uppercase tracking-widest text-slate-400 mb-0.5">
+                                                          <p className="font-black uppercase tracking-widest text-slate-400 mb-0.5 dark:text-slate-300">
                                                             {data.name}
                                                           </p>
                                                           <p className="font-bold">
@@ -10754,7 +10871,7 @@ export default function App() {
                                         </div>
 
                                         {project.stats.issueTypeData.length > 0 && (
-                                          <div className="flex flex-wrap gap-x-2 gap-y-1 justify-center mt-3 text-[9px] font-black text-slate-500">
+                                          <div className="flex flex-wrap gap-x-2 gap-y-1 justify-center mt-3 text-[9px] font-black text-slate-500 dark:text-slate-300">
                                             {project.stats.issueTypeData.map(
                                               (entry, idx) => (
                                                 <button
@@ -10794,7 +10911,7 @@ export default function App() {
                                             type: `${project.label} Planned Tickets by Issue Type`,
                                           })
                                         }
-                                        className="mt-4 w-full py-2 bg-slate-50 hover:bg-slate-100 text-slate-700 hover:text-slate-900 border border-slate-100 rounded-xl text-[9px] font-black uppercase tracking-widest transition-all cursor-pointer"
+                                        className="mt-4 w-full py-2 bg-slate-50 hover:bg-slate-100 text-slate-700 hover:text-slate-900 border border-slate-100 rounded-xl text-[9px] font-black uppercase tracking-widest transition-all cursor-pointer dark:bg-slate-900 dark:border-slate-800 dark:text-slate-200"
                                         disabled={project.stats.total === 0}
                                       >
                                         Explore {project.label} Types
@@ -10805,7 +10922,7 @@ export default function App() {
                               )}
                             </div>
 
-                            <div className="w-full lg:w-[450px] shrink-0 bg-white rounded-[2.5rem] border border-blue-100 shadow-2xl p-10 flex flex-col items-center">
+                            <div className="w-full lg:w-[450px] shrink-0 bg-white rounded-[2.5rem] border border-blue-100 shadow-2xl p-10 flex flex-col items-center dark:bg-slate-900">
                               <div className="w-full flex items-center justify-between mb-10 pb-6 border-b border-slate-50">
                                 <p className="text-base font-black text-black uppercase tracking-wider">
                                   Resolution Breakdown
@@ -10871,7 +10988,7 @@ export default function App() {
                                           return (
                                             <div className="bg-slate-900 border border-slate-700 p-4 rounded-2xl shadow-2xl text-slate-200 min-w-[200px]">
                                               <div className="flex justify-between items-center mb-3">
-                                                <p className="text-[10px] font-black text-slate-500 uppercase tracking-widest">
+                                                <p className="text-[10px] font-black text-slate-500 uppercase tracking-widest dark:text-slate-300">
                                                   {data.name}
                                                 </p>
                                                 <div className="w-1.5 h-1.5 rounded-full bg-blue-500 animate-pulse" />
@@ -10880,7 +10997,7 @@ export default function App() {
                                                 <span className="text-lg font-black">
                                                   {data.value} Tickets
                                                 </span>
-                                                <span className="text-xs text-slate-400 font-bold">
+                                                <span className="text-xs text-slate-400 font-bold dark:text-slate-300">
                                                   (
                                                   {(
                                                     (data.value /
@@ -10945,7 +11062,7 @@ export default function App() {
                           <div className="relative z-10 space-y-5">
                             <div>
                               <span className="text-[10px] font-black text-indigo-500 uppercase tracking-widest pl-0.5">Summary Metrics</span>
-                              <h3 className="text-sm font-black text-slate-900 mt-1 uppercase tracking-tight">{qLabel} Ticket Volume Split</h3>
+                              <h3 className="text-sm font-black text-slate-900 mt-1 uppercase tracking-tight dark:text-slate-50">{qLabel} Ticket Volume Split</h3>
                             </div>
 
                             <div className="space-y-3.5">
@@ -10957,11 +11074,11 @@ export default function App() {
                                     : [],
                                   type: `All ${qLabel} Tickets Combined`
                                 })}
-                                className="bg-white hover:bg-slate-50 p-4 rounded-2xl border border-indigo-50 cursor-pointer shadow-sm transition-all hover:scale-[1.01]"
+                                className="bg-white hover:bg-slate-50 p-4 rounded-2xl border border-indigo-50 cursor-pointer shadow-sm transition-all hover:scale-[1.01] dark:bg-slate-900"
                               >
-                                <p className="text-[10px] font-black text-slate-500 uppercase tracking-widest mb-1">Total {qLabel} tickets</p>
+                                <p className="text-[10px] font-black text-slate-500 uppercase tracking-widest mb-1 dark:text-slate-300">Total {qLabel} tickets</p>
                                 <div className="flex items-baseline justify-between">
-                                  <span className="text-3xl font-black text-slate-800">{currentAchievementsData.totalCount}</span>
+                                  <span className="text-3xl font-black text-slate-800 dark:text-slate-100">{currentAchievementsData.totalCount}</span>
                                   <span className="text-[10px] font-black text-indigo-600 font-mono bg-indigo-50 px-2.5 py-1 rounded-lg">100% Volume</span>
                                 </div>
                               </div>
@@ -10972,11 +11089,11 @@ export default function App() {
                                   issues: linkedIssuesData || [],
                                   type: `${qLabel} Baseline Planned Tickets`
                                 })}
-                                className="bg-white hover:bg-slate-50 p-4 rounded-2xl border border-emerald-50 cursor-pointer shadow-sm transition-all hover:scale-[1.01]"
+                                className="bg-white hover:bg-slate-50 p-4 rounded-2xl border border-emerald-50 cursor-pointer shadow-sm transition-all hover:scale-[1.01] dark:bg-slate-900"
                               >
-                                <p className="text-[10px] font-black text-slate-500 uppercase tracking-widest mb-1">Baseline Planned scope</p>
+                                <p className="text-[10px] font-black text-slate-500 uppercase tracking-widest mb-1 dark:text-slate-300">Baseline Planned scope</p>
                                 <div className="flex items-baseline justify-between">
-                                  <span className="text-3xl font-black text-slate-800">{currentAchievementsData.plannedCount}</span>
+                                  <span className="text-3xl font-black text-slate-800 dark:text-slate-100">{currentAchievementsData.plannedCount}</span>
                                   <span className="text-[10px] font-black text-emerald-600 font-mono bg-emerald-50 px-2.5 py-1 rounded-lg">
                                     {currentAchievementsData.totalCount > 0 ? ((currentAchievementsData.plannedCount / currentAchievementsData.totalCount) * 100).toFixed(0) : 0}% Split
                                   </span>
@@ -10989,11 +11106,11 @@ export default function App() {
                                   issues: isQ2Active ? (unplannedInfraIssues || []) : (unplannedInfraIssuesQ3 || []),
                                   type: `${qLabel} Unplanned Infrastructure Tickets`
                                 })}
-                                className="bg-white hover:bg-slate-50 p-4 rounded-2xl border border-rose-50 cursor-pointer shadow-sm transition-all hover:scale-[1.01]"
+                                className="bg-white hover:bg-slate-50 p-4 rounded-2xl border border-rose-50 cursor-pointer shadow-sm transition-all hover:scale-[1.01] dark:bg-slate-900"
                               >
-                                <p className="text-[10px] font-black text-slate-500 uppercase tracking-widest mb-1">Unplanned Infrastructure</p>
+                                <p className="text-[10px] font-black text-slate-500 uppercase tracking-widest mb-1 dark:text-slate-300">Unplanned Infrastructure</p>
                                 <div className="flex items-baseline justify-between">
-                                  <span className="text-3xl font-black text-slate-800">{currentAchievementsData.unplannedCount}</span>
+                                  <span className="text-3xl font-black text-slate-800 dark:text-slate-100">{currentAchievementsData.unplannedCount}</span>
                                   <span className="text-[10px] font-black text-rose-600 font-mono bg-rose-50 px-2.5 py-1 rounded-lg">
                                     {currentAchievementsData.totalCount > 0 ? ((currentAchievementsData.unplannedCount / currentAchievementsData.totalCount) * 100).toFixed(0) : 0}% Split
                                   </span>
@@ -11004,10 +11121,10 @@ export default function App() {
                         </div>
 
                         {/* Tickets by Resolution Chart */}
-                        <div className="bg-white p-6 rounded-3xl border border-slate-200 shadow-sm flex flex-col justify-between min-w-0">
+                        <div className="bg-white p-6 rounded-3xl border border-slate-200 shadow-sm flex flex-col justify-between min-w-0 dark:bg-slate-900 dark:border-slate-700">
                           <div>
                             <div className="flex items-center justify-between mb-4 animate-in fade-in">
-                              <span className="text-sm font-black text-slate-900 uppercase tracking-wider">
+                              <span className="text-sm font-black text-slate-900 uppercase tracking-wider dark:text-slate-50">
                                 Tickets by Resolution
                               </span>
                               <span className="text-[10px] font-black px-2.5 py-1 bg-indigo-50 text-indigo-700 rounded-lg border border-indigo-100">
@@ -11017,7 +11134,7 @@ export default function App() {
 
                             <div className="w-full h-[190px]">
                               {currentAchievementsData.resolutionData.length === 0 ? (
-                                <div className="w-full h-full flex flex-col items-center justify-center text-slate-400 font-bold text-xs gap-1">
+                                <div className="w-full h-full flex flex-col items-center justify-center text-slate-400 font-bold text-xs gap-1 dark:text-slate-300">
                                   <span>📁</span>
                                   <span>No Resolution Data</span>
                                 </div>
@@ -11058,7 +11175,7 @@ export default function App() {
                                           const total = currentAchievementsData.totalCount;
                                           return (
                                             <div className="bg-slate-900 border border-slate-700 p-2.5 rounded-xl shadow-2xl text-slate-200 text-[10px]">
-                                              <p className="uppercase tracking-widest text-slate-400 mb-1 font-black">
+                                              <p className="uppercase tracking-widest text-slate-400 mb-1 font-black dark:text-slate-300">
                                                 {data.name}
                                               </p>
                                               <div className="flex justify-between gap-6">
@@ -11082,7 +11199,7 @@ export default function App() {
 
                             {/* Interactive Resolution legends */}
                             {currentAchievementsData.resolutionData.length > 0 && (
-                              <div className="flex flex-wrap gap-x-2.5 gap-y-1.5 justify-center mt-2 max-h-[70px] overflow-y-auto scrollbar-none text-[9px] font-black text-slate-500">
+                              <div className="flex flex-wrap gap-x-2.5 gap-y-1.5 justify-center mt-2 max-h-[70px] overflow-y-auto scrollbar-none text-[9px] font-black text-slate-500 dark:text-slate-300">
                                 {currentAchievementsData.resolutionData.map((entry, idx) => (
                                   <button
                                     key={"achievements-res-leg-" + idx}
@@ -11110,10 +11227,10 @@ export default function App() {
                         </div>
 
                         {/* Tickets by Priority Chart */}
-                        <div className="bg-white p-6 rounded-3xl border border-slate-200 shadow-sm flex flex-col justify-between min-w-0">
+                        <div className="bg-white p-6 rounded-3xl border border-slate-200 shadow-sm flex flex-col justify-between min-w-0 dark:bg-slate-900 dark:border-slate-700">
                           <div>
                             <div className="flex items-center justify-between mb-4">
-                              <span className="text-sm font-black text-slate-900 uppercase tracking-wider">
+                              <span className="text-sm font-black text-slate-900 uppercase tracking-wider dark:text-slate-50">
                                 Tickets by Priority
                               </span>
                               <span className="text-[10px] font-black px-2.5 py-1 bg-indigo-50 text-indigo-700 rounded-lg border border-indigo-100">
@@ -11123,7 +11240,7 @@ export default function App() {
 
                             <div className="w-full h-[190px]">
                               {currentAchievementsData.priorityData.length === 0 ? (
-                                <div className="w-full h-full flex flex-col items-center justify-center text-slate-400 font-bold text-xs gap-1">
+                                <div className="w-full h-full flex flex-col items-center justify-center text-slate-400 font-bold text-xs gap-1 dark:text-slate-300">
                                   <span>📁</span>
                                   <span>No Priority Data</span>
                                 </div>
@@ -11163,7 +11280,7 @@ export default function App() {
                                           const data = props.payload[0].payload;
                                           return (
                                             <div className="bg-slate-900 border border-slate-700 p-2 text-slate-200 rounded-lg shadow-xl text-[10px]">
-                                              <p className="font-bold uppercase tracking-wider text-slate-400 mb-0.5">{data.name}</p>
+                                              <p className="font-bold uppercase tracking-wider text-slate-400 mb-0.5 dark:text-slate-300">{data.name}</p>
                                               <p className="font-black text-indigo-400 font-mono">{data.value} Tickets</p>
                                             </div>
                                           );
@@ -11198,7 +11315,7 @@ export default function App() {
 
                             {/* Interactive Priority legends */}
                             {currentAchievementsData.priorityData.length > 0 && (
-                              <div className="flex flex-wrap gap-x-2.5 gap-y-1.5 justify-center mt-2 max-h-[70px] overflow-y-auto scrollbar-none text-[9px] font-black text-slate-500">
+                              <div className="flex flex-wrap gap-x-2.5 gap-y-1.5 justify-center mt-2 max-h-[70px] overflow-y-auto scrollbar-none text-[9px] font-black text-slate-500 dark:text-slate-300">
                                 {currentAchievementsData.priorityData.map((entry, idx) => (
                                   <button
                                     key={"achievements-pri-leg-" + idx}
@@ -11227,7 +11344,7 @@ export default function App() {
                       </div>
 
                       {/* Ticket Creation Trend (Planned vs Unplanned) */}
-                      <div className="bg-white p-6 rounded-3xl border border-slate-200 dark:border-slate-800 shadow-sm flex flex-col justify-between mt-6">
+                      <div className="bg-white p-6 rounded-3xl border border-slate-200 dark:border-slate-800 shadow-sm flex flex-col justify-between mt-6 dark:bg-slate-900">
                         <div>
                           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-6">
                             <div>
@@ -11292,7 +11409,7 @@ export default function App() {
                                         const data = props.payload[0].payload;
                                         return (
                                           <div className="bg-slate-900 border border-slate-700 p-3 rounded-2xl shadow-2xl text-slate-200 text-xs font-sans">
-                                            <p className="uppercase tracking-widest text-slate-400 mb-2 font-black text-[10px]">
+                                            <p className="uppercase tracking-widest text-slate-400 mb-2 font-black text-[10px] dark:text-slate-300">
                                               {data.month}
                                             </p>
                                             <div className="space-y-1.5 min-w-[140px]">
@@ -11310,7 +11427,7 @@ export default function App() {
                                                 </span>
                                                 <span className="font-mono font-black">{data.unplanned}</span>
                                               </div>
-                                              <div className="pt-2 border-t border-slate-800 text-[9px] text-slate-500 italic font-black leading-relaxed">
+                                              <div className="pt-2 border-t border-slate-800 text-[9px] text-slate-500 italic font-black leading-relaxed dark:text-slate-300">
                                                 Use interactive pills below to pin lists
                                               </div>
                                             </div>
@@ -11364,7 +11481,7 @@ export default function App() {
 
                       <div className="flex flex-col lg:flex-row gap-4 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-6 rounded-3xl shadow-sm items-end font-sans">
                         <div className="flex flex-col gap-2 flex-1 w-full">
-                          <label className="text-[10px] font-black text-slate-400 border border-transparent uppercase tracking-widest pl-1">
+                          <label className="text-[10px] font-black text-slate-400 border border-transparent uppercase tracking-widest pl-1 dark:text-slate-300">
                             Target Sprint
                           </label>
                           <select
@@ -11382,7 +11499,7 @@ export default function App() {
                         </div>
 
                         <div className="flex flex-col gap-2 flex-1 w-full">
-                          <label className="text-[10px] font-black text-slate-400 border border-transparent uppercase tracking-widest pl-1">
+                          <label className="text-[10px] font-black text-slate-400 border border-transparent uppercase tracking-widest pl-1 dark:text-slate-300">
                             Component Focus
                           </label>
                           <select
@@ -11391,7 +11508,7 @@ export default function App() {
                             className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl px-4 py-3 outline-none focus:ring-2 focus:ring-blue-105 transition-all text-sm font-medium text-slate-700 dark:text-slate-300"
                           >
                             <option value="All">All Components</option>
-                            {TEF_COMPONENTS.map((c) => (
+                            {PT_COMPONENTS.map((c) => (
                               <option key={c} value={c}>
                                 {c}
                               </option>
@@ -11405,7 +11522,7 @@ export default function App() {
                             setStickyMetric({
                               month: selectedPiPlanningSprint === "All" ? "All Sprints" : selectedPiPlanningSprint,
                               issues: piPlanningSprintAchievedIssues,
-                              type: `Achievements (${selectedPiPlanningComp === "All" ? "All Components" : selectedPiPlanningComp}) - System Test IPBasis25`,
+                              type: `Achievements (${selectedPiPlanningComp === "All" ? "All Components" : selectedPiPlanningComp}) - projet_test`,
                             });
                           }}
                           className="bg-white dark:bg-slate-950 h-[64px] min-w-[220px] px-4 py-2 rounded-2xl border border-slate-200 dark:border-slate-800 flex items-center justify-between gap-4 shrink-0 shadow-sm relative overflow-hidden group hover:border-emerald-500 hover:shadow-md cursor-pointer transition-all w-full lg:w-auto hover:-translate-y-0.5 duration-200 active:scale-95"
@@ -11446,14 +11563,14 @@ export default function App() {
                               </div>
                             </div>
                             <div className="flex flex-col justify-center">
-                              <span className="text-[9px] font-black text-slate-400 uppercase tracking-widest leading-none mb-1">
+                              <span className="text-[9px] font-black text-slate-400 uppercase tracking-widest leading-none mb-1 dark:text-slate-300">
                                 Achievements (Click to View)
                               </span>
                               <div className="flex items-baseline gap-1">
                                 <span className="text-lg font-black text-emerald-600 leading-none">
                                   {piPlanningSprintAchievementData.achieved}
                                 </span>
-                                <span className="text-[10px] font-bold text-slate-400">
+                                <span className="text-[10px] font-bold text-slate-400 dark:text-slate-300">
                                   / {piPlanningSprintAchievementData.total}
                                 </span>
                               </div>
@@ -11577,7 +11694,7 @@ export default function App() {
                               Quarter-over-quarter delivery and quality shift
                             </h3>
                             <p className="mt-4 text-sm md:text-base text-blue-100/90 font-medium leading-relaxed">
-                              Compare planned scope, created and resolved volume, regression pressure, rejection quality gates, and TEF/CIP/HOPE portfolio movement with clickable issue drilldowns.
+                              Compare planned scope, created and resolved volume, regression pressure, rejection quality gates, and PT portfolio movement with clickable issue drilldowns.
                             </p>
                           </div>
                           <div className="grid grid-cols-3 gap-3 min-w-full xl:min-w-[430px]">
@@ -11599,13 +11716,13 @@ export default function App() {
                               <span className="block text-3xl font-black mt-1">{comparison.q3Totals.total}</span>
                               <span className="block text-[10px] text-blue-100/80 mt-1">planned + unplanned</span>
                             </button>
-                            <div className="rounded-2xl bg-white text-slate-900 p-4 shadow-lg shadow-black/10">
-                              <span className="block text-[10px] uppercase tracking-widest font-black text-slate-400">Delta</span>
+                            <div className="rounded-2xl bg-white text-slate-900 p-4 shadow-lg shadow-black/10 dark:bg-slate-900 dark:text-slate-50">
+                              <span className="block text-[10px] uppercase tracking-widest font-black text-slate-400 dark:text-slate-300">Delta</span>
                               <span className={cn("flex items-center gap-1 text-3xl font-black mt-1", totalDelta >= 0 ? "text-blue-700" : "text-emerald-700")}>
                                 {formatDelta(totalDelta)}
                                 <ArrowDown size={20} className={cn("transition-transform", totalDelta >= 0 ? "rotate-180" : "")} />
                               </span>
-                              <span className="block text-[10px] text-slate-500 mt-1">Q3 compared to Q2</span>
+                              <span className="block text-[10px] text-slate-500 mt-1 dark:text-slate-300">Q3 compared to Q2</span>
                             </div>
                           </div>
                         </div>
@@ -11640,11 +11757,9 @@ export default function App() {
                         const countByProject = (issues: JiraIssue[]) => {
                           let tef = 0, hope = 0, cip = 0;
                           (issues || []).forEach((i) => {
-                            if (i.key.startsWith("TEF-")) tef++;
-                            else if (i.key.startsWith("HOPE-")) hope++;
-                            else if (i.key.startsWith("CIP-")) cip++;
+                            if (i.key.startsWith("PT-")) tef++;
                           });
-                          return { tef, hope, cip };
+                          return { tef, hope: 0, cip: 0 };
                         };
                         const q2Proj = countByProject(metric.q2Issues);
                         const q3Proj = countByProject(metric.q3Issues);
@@ -11655,7 +11770,7 @@ export default function App() {
                         <div key={metric.id} className="bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-3xl p-6 shadow-sm hover:shadow-md transition-all group">
                           <div className="flex items-start justify-between gap-4 mb-5">
                             <div>
-                              <p className="text-[10px] font-black uppercase tracking-widest text-slate-400 mb-1">{metric.status}</p>
+                              <p className="text-[10px] font-black uppercase tracking-widest text-slate-400 mb-1 dark:text-slate-300">{metric.status}</p>
                               <h4 className="text-lg font-black text-slate-800 dark:text-slate-100">{metric.label}</h4>
                               <p className="text-xs text-slate-500 dark:text-slate-400 mt-1 leading-relaxed">{metric.description}</p>
                             </div>
@@ -11672,9 +11787,7 @@ export default function App() {
                               <span className="text-[10px] uppercase tracking-widest font-black text-blue-500">Q2</span>
                               <span className="block text-3xl font-black text-blue-700 dark:text-blue-300 mt-1">{metric.q2}</span>
                               <div className="flex flex-wrap gap-1.5 mt-2 text-[10px] font-bold">
-                                <span className="text-blue-600">TEF: {q2Proj.tef}{pct(q2Proj.tef, q2Total)}</span>
-                                <span className="text-purple-600">HOPE: {q2Proj.hope}{pct(q2Proj.hope, q2Total)}</span>
-                                <span className="text-amber-600">CIP: {q2Proj.cip}{pct(q2Proj.cip, q2Total)}</span>
+                                <span className="text-blue-600">PT: {q2Proj.tef}{pct(q2Proj.tef, q2Total)}</span>
                               </div>
                               {metric.id === "regression" && q2Total > 0 && (
                                 <span className="mt-1 inline-flex items-center gap-1 text-[9px] font-bold text-blue-600/60 hover:text-blue-600 transition-colors cursor-pointer" onClick={(e) => { e.stopPropagation(); setPiPlanningTab("q2"); }}>
@@ -11690,9 +11803,7 @@ export default function App() {
                               <span className="text-[10px] uppercase tracking-widest font-black text-cyan-500">Q3</span>
                               <span className="block text-3xl font-black text-cyan-700 dark:text-cyan-300 mt-1">{metric.q3}</span>
                               <div className="flex flex-wrap gap-1.5 mt-2 text-[10px] font-bold">
-                                <span className="text-blue-600">TEF: {q3Proj.tef}{pct(q3Proj.tef, q3Total)}</span>
-                                <span className="text-purple-600">HOPE: {q3Proj.hope}{pct(q3Proj.hope, q3Total)}</span>
-                                <span className="text-amber-600">CIP: {q3Proj.cip}{pct(q3Proj.cip, q3Total)}</span>
+                                <span className="text-blue-600">PT: {q3Proj.tef}{pct(q3Proj.tef, q3Total)}</span>
                               </div>
                               {(metric.id === "regression" || metric.id === "rejected") && q3Total > 0 && (
                                 <span className="mt-1 inline-flex items-center gap-1 text-[9px] font-bold text-cyan-600/60 hover:text-cyan-600 transition-colors cursor-pointer" onClick={(e) => { e.stopPropagation(); setPiPlanningTab("q3"); }}>
@@ -11704,9 +11815,7 @@ export default function App() {
                           <div className="mt-3 h-20 w-full">
                             <ResponsiveContainer width="100%" height="100%">
                               <BarChart data={[
-                                { name: 'TEF', Q2: q2Proj.tef, Q3: q3Proj.tef },
-                                { name: 'HOPE', Q2: q2Proj.hope, Q3: q3Proj.hope },
-                                { name: 'CIP', Q2: q2Proj.cip, Q3: q3Proj.cip },
+                                { name: 'PT', Q2: q2Proj.tef, Q3: q3Proj.tef },
                               ]} margin={{ top: 4, right: 4, left: 4, bottom: 0 }}>
                                 <CartesianGrid strokeDasharray="3 3" stroke="oklch(0 0 0 / 0.06)" />
                                 <XAxis dataKey="name" tick={{ fontSize: 9, fontWeight: 700 }} axisLine={false} tickLine={false} />
@@ -11771,7 +11880,7 @@ export default function App() {
                                       <div className="space-y-1 text-xs font-bold">
                                         <div className="flex justify-between gap-6 text-blue-600"><span>Q2 total</span><span>{row.q2Total}</span></div>
                                         <div className="flex justify-between gap-6 text-cyan-600"><span>Q3 total</span><span>{row.q3Total}</span></div>
-                                        <div className="flex justify-between gap-6 text-slate-500"><span>Delta</span><span>{formatDelta(row.delta)}</span></div>
+                                        <div className="flex justify-between gap-6 text-slate-500 dark:text-slate-300"><span>Delta</span><span>{formatDelta(row.delta)}</span></div>
                                       </div>
                                     </div>
                                   );
@@ -11812,11 +11921,11 @@ export default function App() {
                           </div>
                           <div className="grid grid-cols-2 gap-3 text-xs font-bold">
                             <div className="rounded-2xl bg-slate-50 dark:bg-slate-900 border border-slate-100 dark:border-slate-800 p-4">
-                              <span className="block text-[10px] uppercase tracking-widest text-slate-400 font-black">Planned delta</span>
-                              <span className={cn("text-2xl font-black", plannedDelta >= 0 ? "text-blue-600" : "text-slate-500")}>{formatDelta(plannedDelta)}</span>
+                              <span className="block text-[10px] uppercase tracking-widest text-slate-400 font-black dark:text-slate-300">Planned delta</span>
+                              <span className={cn("text-2xl font-black", plannedDelta >= 0 ? "text-blue-600" : "text-slate-500 dark:text-slate-300")}>{formatDelta(plannedDelta)}</span>
                             </div>
                             <div className="rounded-2xl bg-slate-50 dark:bg-slate-900 border border-slate-100 dark:border-slate-800 p-4">
-                              <span className="block text-[10px] uppercase tracking-widest text-slate-400 font-black">Unplanned delta</span>
+                              <span className="block text-[10px] uppercase tracking-widest text-slate-400 font-black dark:text-slate-300">Unplanned delta</span>
                               <span className={cn("text-2xl font-black", unplannedDelta <= 0 ? "text-emerald-600" : "text-rose-600")}>{formatDelta(unplannedDelta)}</span>
                             </div>
                           </div>
@@ -11868,7 +11977,7 @@ export default function App() {
                           <div>
                             <h4 className="text-lg font-black text-slate-800 dark:text-slate-100 flex items-center gap-2">
                               <Layers size={20} className="text-cyan-500" />
-                              TEF / CIP / HOPE portfolio stack
+                              PT portfolio stack
                             </h4>
                             <p className="text-xs text-slate-500 dark:text-slate-400 font-medium mt-1">Stacked planned, unplanned, and resolved movement per project/team.</p>
                           </div>
@@ -11905,7 +12014,7 @@ export default function App() {
                           </div>
                         </div>
                         {topIssueTypes.length === 0 ? (
-                          <div className="h-[320px] flex items-center justify-center text-xs font-bold text-slate-400">No planned issue-type data available.</div>
+                          <div className="h-[320px] flex items-center justify-center text-xs font-bold text-slate-400 dark:text-slate-300">No planned issue-type data available.</div>
                         ) : (
                           <div className="space-y-5">
                             <div className="h-[280px] w-full">
@@ -11926,7 +12035,7 @@ export default function App() {
                                 <button key={entry.name} type="button" onClick={() => openComparisonIssues(entry.q3Issues, `Q3 ${entry.name} Planned Tickets`, "Q3")} className="w-full grid grid-cols-[1fr_auto] gap-3 rounded-2xl border border-slate-100 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-900 p-3 text-left hover:border-violet-300 transition-all">
                                   <span className="min-w-0">
                                     <span className="block text-xs font-black text-slate-700 dark:text-slate-200 truncate">{entry.name}</span>
-                                    <span className="block text-[10px] font-bold text-slate-400">Q2 {entry.q2Percent}% · Q3 {entry.q3Percent}%</span>
+                                    <span className="block text-[10px] font-bold text-slate-400 dark:text-slate-300">Q2 {entry.q2Percent}% · Q3 {entry.q3Percent}%</span>
                                   </span>
                                   <span className="text-xs font-black text-slate-600 dark:text-slate-300">{entry.q2} → {entry.q3}</span>
                                 </button>
@@ -11947,7 +12056,7 @@ export default function App() {
                           </div>
                         </div>
                         {topResolutions.length === 0 ? (
-                          <div className="h-[320px] flex items-center justify-center text-xs font-bold text-slate-400">No planned resolution data available.</div>
+                          <div className="h-[320px] flex items-center justify-center text-xs font-bold text-slate-400 dark:text-slate-300">No planned resolution data available.</div>
                         ) : (
                           <div className="space-y-5">
                             <div className="h-[280px] w-full">
@@ -11978,7 +12087,7 @@ export default function App() {
                                 <button key={entry.name} type="button" onClick={() => openComparisonIssues(entry.q3Issues, `Q3 ${entry.name} Planned Tickets`, "Q3")} className="w-full grid grid-cols-[1fr_auto] gap-3 rounded-2xl border border-slate-100 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-900 p-3 text-left hover:border-emerald-300 transition-all">
                                   <span className="min-w-0">
                                     <span className="block text-xs font-black text-slate-700 dark:text-slate-200 truncate">{entry.name}</span>
-                                    <span className="block text-[10px] font-bold text-slate-400">Q2 {entry.q2Percent}% · Q3 {entry.q3Percent}%</span>
+                                    <span className="block text-[10px] font-bold text-slate-400 dark:text-slate-300">Q2 {entry.q2Percent}% · Q3 {entry.q3Percent}%</span>
                                   </span>
                                   <span className="text-xs font-black text-slate-600 dark:text-slate-300">{entry.q2} → {entry.q3}</span>
                                 </button>
@@ -12071,45 +12180,30 @@ export default function App() {
             )}
 
             {view === "pi_planning_analysis" && (
-              <PiPlanningAnalysis
-                piPlanningCustomIssues={piPlanningCustomIssuesActive}
-                piPlanningItRegressionIssues={piPlanningItRegressionIssuesActive}
-                piPlanningMtfRegressionIssues={piPlanningMtfRegressionIssuesActive}
-                piPlanningHwIssues={piPlanningHwIssuesActive}
-                piPlanningRdIssues={piPlanningRdIssuesActive}
-                piPlanningAndiSdkIssues={piPlanningAndiSdkIssuesActive}
-                piPlanningNoRegressionIssues={piPlanningNoRegressionIssuesActive}
-                piPlanningCustomIssuesQ3={piPlanningCustomIssuesQ3}
-                piPlanningItRegressionIssuesQ3={piPlanningItRegressionIssuesQ3}
-                piPlanningMtfRegressionIssuesQ3={piPlanningMtfRegressionIssuesQ3}
-                piPlanningHwIssuesQ3={piPlanningHwIssuesQ3}
-                piPlanningRdIssuesQ3={piPlanningRdIssuesQ3}
-                piPlanningAndiSdkIssuesQ3={piPlanningAndiSdkIssuesQ3}
-                piPlanningNoRegressionIssuesQ3={piPlanningNoRegressionIssuesQ3}
-                issueFeedback={issueFeedback}
-                updateFeedbackForIssue={(issueId, updates) =>
-                  setIssueFeedback((prev) => ({
-                    ...prev,
-                    [issueId]: {
-                      ...(prev[issueId] || {
-                        notes: [],
-                        isBlocked: false,
-                        history: [],
-                      }),
-                      ...updates,
-                    },
-                  }))
-                }
-                isLoading={
-                  isLoadingPiCustomActive ||
-                  isLoadingPiItRegressionActive ||
-                  isLoadingPiMtfRegressionActive ||
-                  isLoadingPiHwActive ||
-                  isLoadingPiRdActive ||
-                  isLoadingPiAndiSdkActive ||
-                  isLoadingPiNoRegressionActive
-                }
-              />
+            <PiPlanningAnalysis
+              piPlanningCustomIssues={piPlanningCustomIssuesActive}
+              piPlanningItRegressionIssues={piPlanningItRegressionIssuesActive}
+              piPlanningMtfRegressionIssues={piPlanningMtfRegressionIssuesActive}
+              piPlanningHwIssues={piPlanningHwIssuesActive}
+              piPlanningRdIssues={piPlanningRdIssuesActive}
+              piPlanningAndiSdkIssues={piPlanningAndiSdkIssuesActive}
+              issueFeedback={issueFeedback}
+              updateFeedbackForIssue={(issueId, updates) =>
+                setIssueFeedback((prev) => ({
+                  ...prev,
+                  [issueId]: {
+                    ...(prev[issueId] || {
+                      notes: [],
+                      isBlocked: false,
+                      history: [],
+                    }),
+                    ...updates,
+                  },
+                }))
+              }
+              isLoading={isLoading}
+              isDarkTheme={isDarkMode}
+            />
             )}
 
             {view === "rejection_analysis" && (
@@ -12131,6 +12225,7 @@ export default function App() {
                   }))
                 }
                 isLoading={isLoadingPiRejectedActive}
+                isDarkTheme={isDarkMode}
               />
             )}
 
@@ -12159,6 +12254,7 @@ export default function App() {
                 isLoading={isLoading || isLoadingPiTotalCreatedActive}
                 q2PlannedIssues={isQ2Active ? (linkedIssuesDataQ2 || []) : (linkedIssuesDataQ3 || [])}
                 q2UnplannedIssues={unplannedInfraIssuesActive}
+                isDarkTheme={isDarkMode}
               />
             )}
 
@@ -12170,388 +12266,391 @@ export default function App() {
                 )}
               >
                 <div className="space-y-6 min-w-0">
-                  <div className="flex flex-col lg:flex-row gap-4 bg-white p-6 rounded-2xl border border-slate-200 shadow-sm items-end">
-                    <div className="flex flex-col gap-2 flex-1">
-                      <label className="text-[10px] font-black text-slate-400 border border-transparent uppercase tracking-widest pl-1">
-                        Target Sprint
-                      </label>
-                      <select
-                        value={selectedSprint}
-                        onChange={(e) => setSelectedSprint(e.target.value)}
-                        className="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-3 outline-none focus:ring-2 focus:ring-blue-100 transition-all text-sm font-medium text-slate-700"
-                      >
-                        <option value="All">All Sprints</option>
-                        {uniqueSprints.map((s) => (
-                          <option key={s.id} value={s.name}>
-                            {s.name}
-                          </option>
-                        ))}
-                      </select>
-                    </div>
-                    <div className="flex flex-col gap-2 flex-1">
-                      <label className="text-[10px] font-black text-slate-400 border border-transparent uppercase tracking-widest pl-1">
-                        Component Focus
-                      </label>
-                      <select
-                        value={selectedExplorerComp}
-                        onChange={(e) =>
-                          setSelectedExplorerComp(e.target.value)
-                        }
-                        className="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-3 outline-none focus:ring-2 focus:ring-blue-100 transition-all text-sm font-medium text-slate-700"
-                      >
-                        <option value="All">All Components</option>
-                        {TEF_COMPONENTS.map((c) => (
-                          <option key={c} value={c}>
-                            {c}
-                          </option>
-                        ))}
-                      </select>
-                    </div>
-                    <div className="flex flex-col gap-2 flex-1">
-                      <label className="text-[10px] font-black text-slate-400 border border-transparent uppercase tracking-widest pl-1">
-                        Project Field
-                      </label>
-                      <select
-                        value={selectedExplorerProjectField}
-                        onChange={(e) =>
-                          setSelectedExplorerProjectField(e.target.value)
-                        }
-                        className="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-3 outline-none focus:ring-2 focus:ring-blue-100 transition-all text-sm font-medium text-slate-700"
-                      >
-                        <option value="All">All Projects</option>
-                        {uniqueExplorerProjectFields.map((val) => (
-                          <option key={val} value={val}>
-                            {val}
-                          </option>
-                        ))}
-                      </select>
-                    </div>
-                    <div className="bg-white h-[64px] min-w-[220px] px-4 py-2 rounded-2xl border border-slate-200 flex items-center gap-4 shrink-0 shadow-sm relative overflow-hidden group hover:border-emerald-200 transition-all">
-                      <div className="absolute top-0 left-0 w-1 h-full bg-emerald-500 opacity-20" />
-                      <div className="w-12 h-12 relative shrink-0">
-                        <ResponsiveContainer width="100%" height="100%">
-                          <PieChart>
-                            <Pie
-                              data={explorerAchievementData.data}
-                              cx="50%"
-                              cy="50%"
-                              innerRadius={16}
-                              outerRadius={24}
-                              paddingAngle={0}
-                              dataKey="value"
-                              stroke="none"
-                              startAngle={90}
-                              endAngle={-270}
-                            >
-                              {explorerAchievementData.data.map(
-                                (entry, index) => (
-                                  <Cell
-                                    key={`cell-${index}`}
-                                    fill={entry.fill}
-                                  />
-                                ),
-                              )}
-                            </Pie>
-                          </PieChart>
-                        </ResponsiveContainer>
-                        <div className="absolute inset-0 flex items-center justify-center">
-                          <span className="text-[10px] font-black text-slate-700">
-                            {explorerAchievementData.percentage}%
-                          </span>
-                        </div>
+                  {/* Header + KPIs */}
+                  <div className="relative overflow-hidden rounded-3xl border border-slate-200 bg-gradient-to-br from-slate-50 via-white to-indigo-50/40 p-6 shadow-sm dark:border-slate-700 dark:from-slate-900 dark:via-slate-900 dark:to-indigo-950/30">
+                    <div className="pointer-events-none absolute -right-16 -top-16 h-48 w-48 rounded-full bg-indigo-400/10 blur-3xl" />
+                    <div className="relative flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between">
+                      <div className="space-y-2">
+                        <p className="text-[10px] font-black uppercase tracking-[0.2em] text-indigo-600 dark:text-indigo-400">
+                          Sprint workspace
+                        </p>
+                        <h2 className="text-2xl font-black tracking-tight text-slate-900 dark:text-white">
+                          Sprint Explorer
+                        </h2>
+                        <p className="max-w-xl text-sm font-medium text-slate-600 dark:text-slate-300">
+                          Parcourez, filtrez et suivez les tickets du sprint — feedback, blocages et actions au même endroit.
+                        </p>
+                        <p className="text-xs font-semibold text-slate-500 dark:text-slate-400">
+                          {filteredExplorerIssues.length} ticket
+                          {filteredExplorerIssues.length !== 1 ? "s" : ""} affiché
+                          {filteredExplorerIssues.length !== 1 ? "s" : ""}
+                          {selectedSprint !== "All" ? ` · ${selectedSprint}` : ""}
+                        </p>
                       </div>
-                      <div className="flex flex-col justify-center">
-                        <span className="text-[9px] font-black text-slate-400 uppercase tracking-widest leading-none mb-1">
-                          Achievement
-                        </span>
-                        <div className="flex items-baseline gap-1">
-                          <span className="text-lg font-black text-emerald-600 leading-none">
-                            {explorerAchievementData.achieved}
-                          </span>
-                          <span className="text-[10px] font-bold text-slate-400">
-                            / {explorerAchievementData.total}
-                          </span>
-                        </div>
-                      </div>
-                    </div>
 
-                    <div className="bg-white h-[64px] min-w-[220px] px-4 py-2 rounded-2xl border border-slate-200 flex items-center gap-4 shrink-0 shadow-sm relative overflow-hidden group hover:border-indigo-200 transition-all">
-                      <div className="absolute top-0 left-0 w-1 h-full bg-indigo-500 opacity-20" />
-                      <div className="w-12 h-12 relative shrink-0">
-                        <ResponsiveContainer width="100%" height="100%">
-                          <PieChart>
-                            <Pie
-                              data={explorerAchievementData.spData}
-                              cx="50%"
-                              cy="50%"
-                              innerRadius={16}
-                              outerRadius={24}
-                              paddingAngle={0}
-                              dataKey="value"
-                              stroke="none"
-                              startAngle={90}
-                              endAngle={-270}
-                            >
-                              {explorerAchievementData.spData.map(
-                                (entry, index) => (
-                                  <Cell
-                                    key={`cell-${index}`}
-                                    fill={entry.fill}
-                                  />
-                                ),
-                              )}
-                            </Pie>
-                          </PieChart>
-                        </ResponsiveContainer>
-                        <div className="absolute inset-0 flex items-center justify-center">
-                          <span className="text-[10px] font-black text-slate-700">
-                            {explorerAchievementData.percentageSP}%
-                          </span>
+                      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                        <div className="flex min-w-[200px] items-center gap-4 rounded-2xl border border-emerald-200/80 bg-white/80 px-4 py-3 shadow-sm backdrop-blur dark:border-emerald-800/50 dark:bg-slate-950/60">
+                          <div className="relative h-12 w-12 shrink-0">
+                            <ResponsiveContainer width="100%" height="100%">
+                              <PieChart>
+                                <Pie
+                                  data={explorerAchievementData.data}
+                                  cx="50%"
+                                  cy="50%"
+                                  innerRadius={16}
+                                  outerRadius={24}
+                                  paddingAngle={0}
+                                  dataKey="value"
+                                  stroke="none"
+                                  startAngle={90}
+                                  endAngle={-270}
+                                >
+                                  {explorerAchievementData.data.map(
+                                    (entry, index) => (
+                                      <Cell
+                                        key={`cell-${index}`}
+                                        fill={entry.fill}
+                                      />
+                                    ),
+                                  )}
+                                </Pie>
+                              </PieChart>
+                            </ResponsiveContainer>
+                            <div className="absolute inset-0 flex items-center justify-center">
+                              <span className="text-[10px] font-black text-slate-800 dark:text-slate-100">
+                                {explorerAchievementData.percentage}%
+                              </span>
+                            </div>
+                          </div>
+                          <div>
+                            <span className="text-[9px] font-black uppercase tracking-widest text-slate-500 dark:text-slate-400">
+                              Tickets done
+                            </span>
+                            <div className="flex items-baseline gap-1">
+                              <span className="text-xl font-black text-emerald-600">
+                                {explorerAchievementData.achieved}
+                              </span>
+                              <span className="text-[11px] font-bold text-slate-500 dark:text-slate-400">
+                                / {explorerAchievementData.total}
+                              </span>
+                            </div>
+                          </div>
                         </div>
-                      </div>
-                      <div className="flex flex-col justify-center">
-                        <span className="text-[9px] font-black text-slate-400 uppercase tracking-widest leading-none mb-1">
-                          SP Achievement
-                        </span>
-                        <div className="flex items-baseline gap-1">
-                          <span className="text-lg font-black text-indigo-600 leading-none">
-                            {explorerAchievementData.achievedSP}
-                          </span>
-                          <span className="text-[10px] font-bold text-slate-400">
-                            / {explorerAchievementData.totalSP} SP
-                          </span>
+
+                        <div className="flex min-w-[200px] items-center gap-4 rounded-2xl border border-indigo-200/80 bg-white/80 px-4 py-3 shadow-sm backdrop-blur dark:border-indigo-800/50 dark:bg-slate-950/60">
+                          <div className="relative h-12 w-12 shrink-0">
+                            <ResponsiveContainer width="100%" height="100%">
+                              <PieChart>
+                                <Pie
+                                  data={explorerAchievementData.spData}
+                                  cx="50%"
+                                  cy="50%"
+                                  innerRadius={16}
+                                  outerRadius={24}
+                                  paddingAngle={0}
+                                  dataKey="value"
+                                  stroke="none"
+                                  startAngle={90}
+                                  endAngle={-270}
+                                >
+                                  {explorerAchievementData.spData.map(
+                                    (entry, index) => (
+                                      <Cell
+                                        key={`sp-${index}`}
+                                        fill={entry.fill}
+                                      />
+                                    ),
+                                  )}
+                                </Pie>
+                              </PieChart>
+                            </ResponsiveContainer>
+                            <div className="absolute inset-0 flex items-center justify-center">
+                              <span className="text-[10px] font-black text-slate-800 dark:text-slate-100">
+                                {explorerAchievementData.percentageSP}%
+                              </span>
+                            </div>
+                          </div>
+                          <div>
+                            <span className="text-[9px] font-black uppercase tracking-widest text-slate-500 dark:text-slate-400">
+                              Story points
+                            </span>
+                            <div className="flex items-baseline gap-1">
+                              <span className="text-xl font-black text-indigo-600">
+                                {explorerAchievementData.achievedSP}
+                              </span>
+                              <span className="text-[11px] font-bold text-slate-500 dark:text-slate-400">
+                                / {explorerAchievementData.totalSP} SP
+                              </span>
+                            </div>
+                          </div>
                         </div>
                       </div>
                     </div>
                   </div>
 
-                  <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
-                    <div className="overflow-x-auto">
-                      <table className="w-full text-left border-separate border-spacing-0">
-                        <thead>
-                          <tr className="bg-slate-50/50">
-                            <th className="px-4 py-3 border-b border-slate-100 align-top">
-                              <div className="flex flex-col gap-2">
-                                <span className="text-[10px] font-bold text-slate-500 uppercase tracking-widest">
-                                  Key
-                                </span>
-                                <input
-                                  type="text"
-                                  placeholder="..."
-                                  value={explorerColumnFilters.key}
-                                  onChange={(e) =>
-                                    setExplorerColumnFilters((prev) => ({
-                                      ...prev,
-                                      key: e.target.value,
-                                    }))
-                                  }
-                                  className="text-[9px] w-full px-2 py-1 rounded border border-slate-200 outline-none"
-                                />
-                              </div>
-                            </th>
-                            <th className="px-4 py-3 border-b border-slate-100 align-top">
-                              <div className="flex flex-col gap-2">
-                                <span className="text-[10px] font-bold text-slate-500 uppercase tracking-widest">
-                                  Summary
-                                </span>
-                                <input
-                                  type="text"
-                                  placeholder="..."
-                                  value={explorerColumnFilters.summary}
-                                  onChange={(e) =>
-                                    setExplorerColumnFilters((prev) => ({
-                                      ...prev,
-                                      summary: e.target.value,
-                                    }))
-                                  }
-                                  className="text-[9px] w-full px-2 py-1 rounded border border-slate-200 outline-none"
-                                />
-                              </div>
-                            </th>
-                            <th className="px-4 py-3 border-b border-slate-100 align-top">
-                              <MultiSelectFilter
-                                label="Status"
-                                options={
-                                  Array.from(
-                                    new Set(
-                                      baseExplorerIssues
-                                        .map((i) => i.fields.status?.name)
-                                        .filter(Boolean),
-                                    ),
-                                  ).sort() as string[]
-                                }
-                                selected={explorerColumnFilters.status}
-                                onChange={(vals) =>
-                                  setExplorerColumnFilters((prev) => ({
-                                    ...prev,
-                                    status: vals,
-                                  }))
-                                }
-                              />
-                            </th>
-                            <th className="px-4 py-3 border-b border-slate-100 align-top">
-                              <div className="flex flex-col gap-2">
-                                <span className="text-[10px] font-bold text-slate-500 uppercase tracking-widest">
-                                  Last Update
-                                </span>
-                                <div className="h-[26px]" />
-                              </div>
-                            </th>
-                            <th className="px-4 py-3 border-b border-slate-100 align-top">
-                              <div className="flex flex-col gap-2">
-                                <span className="text-[10px] font-bold text-slate-500 uppercase tracking-widest">
-                                  Days Idle
-                                </span>
-                                <div className="h-[26px]" />
-                              </div>
-                            </th>
-                            <th className="px-4 py-3 border-b border-slate-100 align-top">
-                              <MultiSelectFilter
-                                label="Priority"
-                                options={
-                                  Array.from(
-                                    new Set(
-                                      baseExplorerIssues
-                                        .map((i) => i.fields.priority?.name)
-                                        .filter(Boolean),
-                                    ),
-                                  ).sort() as string[]
-                                }
-                                selected={explorerColumnFilters.priority}
-                                onChange={(vals) =>
-                                  setExplorerColumnFilters((prev) => ({
-                                    ...prev,
-                                    priority: vals,
-                                  }))
-                                }
-                              />
-                            </th>
-                            <th className="px-4 py-3 border-b border-slate-100 align-top">
-                              <MultiSelectFilter
-                                label="Assignee"
-                                options={
-                                  Array.from(
-                                    new Set(
-                                      baseExplorerIssues.map(
-                                        (i) =>
-                                          i.fields.assignee?.displayName ||
-                                          "Unassigned",
-                                      ),
-                                    ),
-                                  ).sort() as string[]
-                                }
-                                selected={explorerColumnFilters.assignee}
-                                onChange={(vals) =>
-                                  setExplorerColumnFilters((prev) => ({
-                                    ...prev,
-                                    assignee: vals,
-                                  }))
-                                }
-                              />
-                            </th>
-                            <th className="px-4 py-3 border-b border-slate-100 align-top text-right">
-                              <MultiSelectFilter
-                                label="Estimate"
-                                options={
-                                  Array.from(
-                                    new Set(
-                                      baseExplorerIssues.map((i) =>
-                                        (
-                                          i.fields.customfield_10508 ||
-                                          i.fields.customfield_10016 ||
-                                          i.fields.customfield_10008 ||
-                                          i.fields.customfield_10106 ||
-                                          "-"
-                                        ).toString(),
-                                      ),
-                                    ),
-                                  ).sort() as string[]
-                                }
-                                selected={explorerColumnFilters.estimate}
-                                onChange={(vals) =>
-                                  setExplorerColumnFilters((prev) => ({
-                                    ...prev,
-                                    estimate: vals,
-                                  }))
-                                }
-                                align="right"
-                              />
-                            </th>
-                            <th className="px-4 py-3 border-b border-slate-100 align-top">
-                              <div className="flex flex-col gap-2">
-                                <span className="text-[10px] font-bold text-slate-500 uppercase tracking-widest">
-                                  Feedback
-                                </span>
-                                <select
-                                  value={explorerColumnFilters.isBlocked}
-                                  onChange={(e) =>
-                                    setExplorerColumnFilters((prev) => ({
-                                      ...prev,
-                                      isBlocked: e.target.value,
-                                    }))
-                                  }
-                                  className="text-[9px] w-full px-1 py-1 rounded border border-slate-200 outline-none bg-white"
-                                >
-                                  <option value="All">All</option>
-                                  <option value="Blocked">Blocked</option>
-                                  <option value="Not Blocked">
-                                    Not Blocked
-                                  </option>
-                                </select>
-                              </div>
-                            </th>
-                            <th className="px-4 py-3 border-b border-slate-100 align-top">
-                              <div className="flex flex-col gap-2">
-                                <span className="text-[10px] font-bold text-slate-500 uppercase tracking-widest">
-                                  Actions
-                                </span>
-                              </div>
-                            </th>
-                          </tr>
-                        </thead>
-                        <tbody className="divide-y divide-slate-100">
-                          {filteredExplorerIssues.length > 0 ? (
-                            filteredExplorerIssues.map((issue) => (
-                              <IssueExplorerRow
-                                key={issue.id}
-                                issue={issue}
-                                feedback={
-                                  issueFeedback[issue.id] || {
+                  {/* Scope filters */}
+                  <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm dark:border-slate-700 dark:bg-slate-900">
+                    <div className="mb-3 flex items-center gap-2">
+                      <Filter size={14} className="text-indigo-500" />
+                      <span className="text-[10px] font-black uppercase tracking-widest text-slate-500 dark:text-slate-400">
+                        Scope
+                      </span>
+                    </div>
+                    <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
+                      <div className="flex flex-col gap-1.5">
+                        <label className="pl-1 text-[10px] font-black uppercase tracking-widest text-slate-500 dark:text-slate-400">
+                          Target Sprint
+                        </label>
+                        <select
+                          value={selectedSprint}
+                          onChange={(e) => setSelectedSprint(e.target.value)}
+                          className="w-full rounded-xl border border-slate-200 bg-slate-50 px-4 py-2.5 text-sm font-medium text-slate-800 outline-none transition focus:ring-2 focus:ring-indigo-200 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
+                        >
+                          <option value="All">All Sprints</option>
+                          {uniqueSprints.map((s) => (
+                            <option key={s.id} value={s.name}>
+                              {s.name}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+                      <div className="flex flex-col gap-1.5">
+                        <label className="pl-1 text-[10px] font-black uppercase tracking-widest text-slate-500 dark:text-slate-400">
+                          Component Focus
+                        </label>
+                        <select
+                          value={selectedExplorerComp}
+                          onChange={(e) =>
+                            setSelectedExplorerComp(e.target.value)
+                          }
+                          className="w-full rounded-xl border border-slate-200 bg-slate-50 px-4 py-2.5 text-sm font-medium text-slate-800 outline-none transition focus:ring-2 focus:ring-indigo-200 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
+                        >
+                          <option value="All">All Components</option>
+                          {PT_COMPONENTS.map((c) => (
+                            <option key={c} value={c}>
+                              {c}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+                      <div className="flex flex-col gap-1.5">
+                        <label className="pl-1 text-[10px] font-black uppercase tracking-widest text-slate-500 dark:text-slate-400">
+                          Project Field
+                        </label>
+                        <select
+                          value={selectedExplorerProjectField}
+                          onChange={(e) =>
+                            setSelectedExplorerProjectField(e.target.value)
+                          }
+                          className="w-full rounded-xl border border-slate-200 bg-slate-50 px-4 py-2.5 text-sm font-medium text-slate-800 outline-none transition focus:ring-2 focus:ring-indigo-200 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
+                        >
+                          <option value="All">All Projects</option>
+                          {uniqueExplorerProjectFields.map((val) => (
+                            <option key={val} value={val}>
+                              {val}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Column filters + ticket cards */}
+                  <div className="space-y-4">
+                    <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm dark:border-slate-700 dark:bg-slate-900">
+                      <div className="mb-3 flex items-center gap-2">
+                        <Search size={14} className="text-slate-500" />
+                        <span className="text-[10px] font-black uppercase tracking-widest text-slate-500 dark:text-slate-400">
+                          Filters
+                        </span>
+                      </div>
+                      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
+                        <div className="flex flex-col gap-1.5">
+                          <span className="pl-0.5 text-[10px] font-black uppercase tracking-widest text-slate-500 dark:text-slate-400">
+                            Key
+                          </span>
+                          <input
+                            type="text"
+                            placeholder="PT-…"
+                            value={explorerColumnFilters.key}
+                            onChange={(e) =>
+                              setExplorerColumnFilters((prev) => ({
+                                ...prev,
+                                key: e.target.value,
+                              }))
+                            }
+                            className="min-h-[38px] rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-medium text-slate-800 outline-none placeholder:text-slate-400 focus:border-indigo-400 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
+                          />
+                        </div>
+                        <div className="flex flex-col gap-1.5">
+                          <span className="pl-0.5 text-[10px] font-black uppercase tracking-widest text-slate-500 dark:text-slate-400">
+                            Summary
+                          </span>
+                          <input
+                            type="text"
+                            placeholder="Search summary…"
+                            value={explorerColumnFilters.summary}
+                            onChange={(e) =>
+                              setExplorerColumnFilters((prev) => ({
+                                ...prev,
+                                summary: e.target.value,
+                              }))
+                            }
+                            className="min-h-[38px] rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-medium text-slate-800 outline-none placeholder:text-slate-400 focus:border-indigo-400 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
+                          />
+                        </div>
+                        <div className="flex flex-col gap-1.5">
+                          <span className="pl-0.5 text-[10px] font-black uppercase tracking-widest text-slate-500 dark:text-slate-400">
+                            Blocked
+                          </span>
+                          <select
+                            value={explorerColumnFilters.isBlocked}
+                            onChange={(e) =>
+                              setExplorerColumnFilters((prev) => ({
+                                ...prev,
+                                isBlocked: e.target.value,
+                              }))
+                            }
+                            className="min-h-[38px] rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-medium text-slate-800 outline-none dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
+                          >
+                            <option value="All">All</option>
+                            <option value="Blocked">Blocked only</option>
+                            <option value="Not Blocked">Not blocked</option>
+                          </select>
+                        </div>
+                        <MultiSelectFilter
+                          label="Status"
+                          options={
+                            Array.from(
+                              new Set(
+                                baseExplorerIssues
+                                  .map((i) => i.fields.status?.name)
+                                  .filter(Boolean),
+                              ),
+                            ).sort() as string[]
+                          }
+                          selected={explorerColumnFilters.status}
+                          onChange={(vals) =>
+                            setExplorerColumnFilters((prev) => ({
+                              ...prev,
+                              status: vals,
+                            }))
+                          }
+                        />
+                        <MultiSelectFilter
+                          label="Priority"
+                          options={
+                            Array.from(
+                              new Set(
+                                baseExplorerIssues
+                                  .map((i) => i.fields.priority?.name)
+                                  .filter(Boolean),
+                              ),
+                            ).sort() as string[]
+                          }
+                          selected={explorerColumnFilters.priority}
+                          onChange={(vals) =>
+                            setExplorerColumnFilters((prev) => ({
+                              ...prev,
+                              priority: vals,
+                            }))
+                          }
+                        />
+                        <MultiSelectFilter
+                          label="Assignee"
+                          options={
+                            Array.from(
+                              new Set(
+                                baseExplorerIssues.map(
+                                  (i) =>
+                                    i.fields.assignee?.displayName ||
+                                    "Unassigned",
+                                ),
+                              ),
+                            ).sort() as string[]
+                          }
+                          selected={explorerColumnFilters.assignee}
+                          onChange={(vals) =>
+                            setExplorerColumnFilters((prev) => ({
+                              ...prev,
+                              assignee: vals,
+                            }))
+                          }
+                        />
+                        <MultiSelectFilter
+                          label="Estimate"
+                          options={
+                            Array.from(
+                              new Set(
+                                baseExplorerIssues.map((i) =>
+                                  (
+                                    i.fields.customfield_10508 ||
+                                    i.fields.customfield_10016 ||
+                                    i.fields.customfield_10008 ||
+                                    i.fields.customfield_10106 ||
+                                    "-"
+                                  ).toString(),
+                                ),
+                              ),
+                            ).sort() as string[]
+                          }
+                          selected={explorerColumnFilters.estimate}
+                          onChange={(vals) =>
+                            setExplorerColumnFilters((prev) => ({
+                              ...prev,
+                              estimate: vals,
+                            }))
+                          }
+                        />
+                      </div>
+                    </div>
+
+                    <div className="space-y-3">
+                      {filteredExplorerIssues.length > 0 ? (
+                        filteredExplorerIssues.map((issue) => (
+                          <IssueExplorerRow
+                            key={issue.id}
+                            issue={issue}
+                            feedback={
+                              issueFeedback[issue.id] || {
+                                notes: [],
+                                isBlocked: false,
+                              }
+                            }
+                            updateFeedback={(updates) =>
+                              setIssueFeedback((prev) => ({
+                                ...prev,
+                                [issue.id]: {
+                                  ...(prev[issue.id] || {
                                     notes: [],
                                     isBlocked: false,
-                                  }
-                                }
-                                updateFeedback={(updates) =>
-                                  setIssueFeedback((prev) => ({
-                                    ...prev,
-                                    [issue.id]: {
-                                      ...(prev[issue.id] || {
-                                        notes: [],
-                                        isBlocked: false,
-                                      }),
-                                      ...updates,
-                                    },
-                                  }))
-                                }
-                                jiraUrl={config.url}
-                                q2Labels={Q2_LABELS}
-                                onMoveBacklog={(id, comment) =>
-                                  onMoveIssue(id, null, comment)
-                                }
-                              />
-                            ))
-                          ) : (
-                            <tr>
-                              <td
-                                colSpan={7}
-                                className="px-4 py-12 text-center text-slate-400 font-medium text-sm"
-                              >
-                                No tickets found for this selection
-                              </td>
-                            </tr>
-                          )}
-                        </tbody>
-                      </table>
+                                  }),
+                                  ...updates,
+                                },
+                              }))
+                            }
+                            jiraUrl={config.url}
+                            q2Labels={Q2_LABELS}
+                            onMoveBacklog={(id, comment) =>
+                              onMoveIssue(id, null, comment)
+                            }
+                            isDarkTheme={isDarkMode}
+                          />
+                        ))
+                      ) : (
+                        <div className="rounded-2xl border border-dashed border-slate-300 bg-white px-6 py-16 text-center dark:border-slate-600 dark:bg-slate-900">
+                          <Search
+                            size={28}
+                            className="mx-auto mb-3 text-slate-300 dark:text-slate-600"
+                          />
+                          <p className="text-sm font-semibold text-slate-600 dark:text-slate-300">
+                            Aucun ticket pour cette sélection
+                          </p>
+                          <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+                            Modifiez le sprint, le composant ou les filtres.
+                          </p>
+                        </div>
+                      )}
                     </div>
                   </div>
                 </div>
@@ -12565,14 +12664,14 @@ export default function App() {
                       exit={{ opacity: 0, x: 20 }}
                       className="flex flex-col gap-4 sticky top-6 self-start w-full"
                     >
-                      <div className="bg-white rounded-3xl border border-orange-200 shadow-xl overflow-hidden flex flex-col max-h-[calc(100vh-120px)]">
+                      <div className="bg-white rounded-3xl border border-orange-200 shadow-xl overflow-hidden flex flex-col max-h-[calc(100vh-120px)] dark:bg-slate-900">
                         <div className="px-6 py-4 border-b border-orange-100 bg-orange-50/30 flex items-center justify-between shrink-0">
                           <div className="flex items-center gap-3">
                             <div className="p-2 bg-orange-100 text-orange-600 rounded-xl">
                               <Archive size={18} />
                             </div>
                             <div className="flex flex-col">
-                              <h2 className="text-sm font-black text-slate-700 uppercase tracking-wider">
+                              <h2 className="text-sm font-black text-slate-700 uppercase tracking-wider dark:text-slate-200">
                                 Backlog Proposals
                               </h2>
                               <span className="text-[9px] font-bold text-orange-500 uppercase tracking-widest">
@@ -12593,7 +12692,7 @@ export default function App() {
                         <div className="p-4 bg-orange-50/20 border-b border-orange-50 shadow-inner">
                           <div className="flex items-center gap-2">
                             <Filter size={12} className="text-orange-400" />
-                            <span className="text-[10px] font-bold text-slate-500 uppercase tracking-widest">
+                            <span className="text-[10px] font-bold text-slate-500 uppercase tracking-widest dark:text-slate-300">
                               {selectedSprint === "All"
                                 ? "Select target to pull tickets"
                                 : `Pulling into ${selectedSprint}`}
@@ -12603,7 +12702,7 @@ export default function App() {
 
                         <div className="overflow-y-auto flex-1 custom-scrollbar">
                           {backlogCandidates.length > 0 ? (
-                            <div className="divide-y divide-slate-100">
+                            <div className="divide-y divide-slate-100 dark:divide-slate-800">
                               {backlogCandidates.map((issue) => {
                                 return (
                                   <div
@@ -12633,12 +12732,12 @@ export default function App() {
                                                 : issue.fields.priority
                                                       ?.name === "High"
                                                   ? "bg-orange-100 text-orange-600"
-                                                  : "bg-slate-100 text-slate-500",
+                                                  : "bg-slate-100 text-slate-500 dark:text-slate-300",
                                             )}
                                           >
                                             {issue.fields.priority?.name}
                                           </span>
-                                          <span className="text-[8px] font-bold px-1.5 py-0.5 rounded bg-slate-100 text-slate-400 uppercase">
+                                          <span className="text-[8px] font-bold px-1.5 py-0.5 rounded bg-slate-100 text-slate-400 uppercase dark:text-slate-300">
                                             {issue.fields.issuetype?.name}
                                           </span>
                                         </div>
@@ -12648,17 +12747,17 @@ export default function App() {
                                       </span>
                                     </div>
 
-                                    <p className="text-[11px] font-medium text-slate-700 leading-snug mb-3 line-clamp-2">
+                                    <p className="text-[11px] font-medium text-slate-700 leading-snug mb-3 line-clamp-2 dark:text-slate-200">
                                       {issue.fields.summary}
                                     </p>
 
                                     <div className="flex flex-col gap-2 mb-4">
                                       <div className="flex items-center justify-between">
-                                        <span className="text-[9px] font-black text-slate-400 uppercase tracking-widest">
+                                        <span className="text-[9px] font-black text-slate-400 uppercase tracking-widest dark:text-slate-300">
                                           Assignee
                                         </span>
                                         <select
-                                          className="text-[10px] bg-white border border-slate-200 rounded px-2 py-0.5 outline-none focus:border-blue-400 transition-all"
+                                          className="text-[10px] bg-white border border-slate-200 rounded px-2 py-0.5 outline-none focus:border-blue-400 transition-all dark:bg-slate-900 dark:border-slate-700"
                                           value={
                                             issue.fields.assignee?.accountId ||
                                             issue.fields.assignee?.name ||
@@ -12746,7 +12845,7 @@ export default function App() {
                                           })}
                                         </select>
                                       </div>
-                                      <div className="flex items-center gap-2 px-2 py-1 bg-slate-50 rounded-lg border border-slate-100">
+                                      <div className="flex items-center gap-2 px-2 py-1 bg-slate-50 rounded-lg border border-slate-100 dark:bg-slate-900 dark:border-slate-800">
                                         {issue.fields.assignee?.avatarUrls?.[
                                           "16x16"
                                         ] ? (
@@ -12762,7 +12861,7 @@ export default function App() {
                                         ) : (
                                           <div className="w-4 h-4 rounded-full bg-slate-200" />
                                         )}
-                                        <span className="text-[10px] font-bold text-slate-600 truncate">
+                                        <span className="text-[10px] font-bold text-slate-600 truncate dark:text-slate-300">
                                           {issue.fields.assignee?.displayName ||
                                             "Unassigned"}
                                         </span>
@@ -12783,7 +12882,7 @@ export default function App() {
                                       className={cn(
                                         "w-full flex items-center justify-center gap-2 py-2 rounded-xl text-[10px] font-black uppercase tracking-widest transition-all",
                                         selectedSprint === "All"
-                                          ? "bg-slate-50 text-slate-300 border border-slate-100 cursor-not-allowed"
+                                          ? "bg-slate-50 text-slate-300 border border-slate-100 cursor-not-allowed dark:bg-slate-900 dark:border-slate-800"
                                           : "bg-blue-600 text-white hover:bg-blue-700 shadow-md shadow-blue-100",
                                       )}
                                     >
@@ -12804,7 +12903,7 @@ export default function App() {
                                 size={24}
                                 className="mx-auto text-slate-200 mb-2"
                               />
-                              <p className="text-xs font-medium text-slate-400">
+                              <p className="text-xs font-medium text-slate-400 dark:text-slate-300">
                                 No more candidates in backlog
                               </p>
                             </div>
@@ -12821,7 +12920,7 @@ export default function App() {
               <SprintPlanning
                 allIssues={allIssues}
                 uniqueSprints={uniqueSprints}
-                components={TEF_COMPONENTS}
+                components={PT_COMPONENTS}
                 issueFeedback={issueFeedback}
                 setIssueFeedback={setIssueFeedback}
                 onMoveIssue={onMoveIssue}
@@ -12833,6 +12932,55 @@ export default function App() {
                 setSelectedComp={setSprintPlanningComp}
                 selectedAssignees={sprintPlanningAssignees}
                 setSelectedAssignees={setSprintPlanningAssignees}
+              />
+            )}
+            {view === "ai_assistant" && (
+              <div className="flex-1 min-h-[520px] overflow-hidden">
+                <ChatAssistant
+                  allIssues={
+                    allIssues.length > 0
+                      ? allIssues
+                      : [
+                          ...piPlanningCustomIssuesActive,
+                          ...piPlanningItRegressionIssuesActive,
+                          ...piPlanningMtfRegressionIssuesActive,
+                          ...piPlanningRejectedIssuesActive,
+                          ...piPlanningTotalCreatedIssuesActive,
+                        ]
+                  }
+                />
+              </div>
+            )}
+            {view === "qwen_analysis" && (
+              <QwenAnalysis
+                allIssues={
+                  allIssues.length > 0
+                    ? allIssues
+                    : [
+                        ...piPlanningCustomIssuesActive,
+                        ...piPlanningItRegressionIssuesActive,
+                        ...piPlanningMtfRegressionIssuesActive,
+                        ...piPlanningRejectedIssuesActive,
+                        ...piPlanningTotalCreatedIssuesActive,
+                      ]
+                }
+                uniqueSprints={uniqueSprints}
+                jiraConfig={config}
+                onBusyChange={(busy) => {
+                  aiBusyRef.current = busy;
+                }}
+                onAnalysisApplied={(updates) => {
+                  setIssueFeedback((prev) => {
+                    const next = { ...prev };
+                    Object.keys(updates).forEach((id) => {
+                      next[id] = {
+                        ...(next[id] || { notes: [], isBlocked: false, history: [] }),
+                        ...updates[id],
+                      };
+                    });
+                    return next;
+                  });
+                }}
               />
             )}
 
@@ -12900,16 +13048,24 @@ export default function App() {
                 </Card>
               </div>
             )}
-            {view === "ai_assistant" && (
-              <iframe
-                src="http://localhost:3002"
-                className="w-full h-full flex-1 border-0"
-                title="AI Assistant"
-              />
-            )}
           </section>
         </div>
       </main>
+      {config && (
+        <ChatBubble
+          allIssues={
+            allIssues.length > 0
+              ? allIssues
+              : [
+                  ...piPlanningCustomIssuesActive,
+                  ...piPlanningItRegressionIssuesActive,
+                  ...piPlanningMtfRegressionIssuesActive,
+                  ...piPlanningRejectedIssuesActive,
+                  ...piPlanningTotalCreatedIssuesActive,
+                ]
+          }
+        />
+      )}
     </div>
   );
 }
@@ -12934,7 +13090,7 @@ function SidebarItem({
         "w-full flex items-center gap-3 px-3 py-2.5 rounded-lg transition-all duration-200 group relative",
         active
           ? "bg-blue-600 text-white shadow-lg shadow-blue-600/20"
-          : "text-slate-400 hover:text-white hover:bg-slate-800",
+          : "text-slate-400 hover:text-white hover:bg-slate-800 dark:text-slate-300",
       )}
     >
       <Icon
@@ -12979,8 +13135,8 @@ function SetupView({ onFinish }: { onFinish: (c: JiraConfig) => void }) {
       setStatus("success");
 
       // Admin user check
-      const adminUsers = ["yriahi"];
-      const role: "admin" | "user" = adminUsers.includes(
+        const adminUsers = ["ahleeemdabbous3"];
+        const role: "admin" | "user" = adminUsers.includes(
         email.split("@")[0].toLowerCase(),
       )
         ? "admin"
@@ -13014,13 +13170,13 @@ function SetupView({ onFinish }: { onFinish: (c: JiraConfig) => void }) {
           <h2 className="text-xl font-bold text-white mb-2">
             Connect to INFRA FlowGuard
           </h2>
-          <p className="text-zinc-500 text-sm"></p>
+          <p className="text-zinc-500 text-sm dark:text-zinc-300"></p>
         </div>
 
         <div className="space-y-6">
           <div className="space-y-2">
             <div className="flex justify-between items-center px-1">
-              <label className="text-xs font-bold text-zinc-500 uppercase tracking-widest">
+              <label className="text-xs font-bold text-zinc-500 uppercase tracking-widest dark:text-zinc-300">
                 Username
               </label>
             </div>
@@ -13032,7 +13188,7 @@ function SetupView({ onFinish }: { onFinish: (c: JiraConfig) => void }) {
             />
           </div>
           <div className="space-y-2">
-            <label className="text-xs font-bold text-zinc-500 uppercase tracking-widest px-1">
+            <label className="text-xs font-bold text-zinc-500 uppercase tracking-widest px-1 dark:text-zinc-300">
               Password
             </label>
             <input
@@ -13060,7 +13216,7 @@ function SetupView({ onFinish }: { onFinish: (c: JiraConfig) => void }) {
             className={cn(
               "w-full h-14 rounded-2xl font-bold flex items-center justify-center gap-3 transition-all transform active:scale-95 shadow-lg",
               status === "testing"
-                ? "bg-zinc-800 text-zinc-500"
+                ? "bg-zinc-800 text-zinc-500 dark:text-zinc-300"
                 : status === "error"
                   ? "bg-red-600 text-white shadow-red-600/20"
                   : status === "success"

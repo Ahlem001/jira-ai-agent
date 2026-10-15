@@ -61,7 +61,7 @@ const getJiraConfigUsername = (): string => {
   } catch (e) {
     // Ignore
   }
-  return "yriahi";
+  return "ahleeemdabbous3";
 };
 
 // Return parsed React element chunks replacing Key-numbers with anchor elements
@@ -114,12 +114,12 @@ export const TicketAnalysis: React.FC<TicketAnalysisProps> = ({
   issueKey,
   feedback,
   updateFeedback,
-  isDarkTheme = false,
+  isDarkTheme = true,
   isOpen = false,
   onClose,
   isRejectionAnalysis = false,
 }) => {
-  const AUTHORIZED_EDITORS = ["yriahi", "zguermazi", "nkeskes", "snsir"];
+  const AUTHORIZED_EDITORS = ["ahleeemdabbous3", "zguermazi", "nkeskes", "snsir"];
   const currentUsername = getJiraConfigUsername();
   const isAuthorizedToEdit = AUTHORIZED_EDITORS.includes(currentUsername);
 
@@ -391,7 +391,7 @@ export const TicketAnalysis: React.FC<TicketAnalysisProps> = ({
           <button
             type="button"
             onClick={onClose}
-            className="p-1.5 rounded-full hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 transition-all cursor-pointer border border-transparent"
+            className="p-1.5 rounded-full hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 transition-all cursor-pointer border border-transparent dark:text-slate-300"
             title="Close workspace"
           >
             <X size={18} />
@@ -463,7 +463,7 @@ export const TicketAnalysis: React.FC<TicketAnalysisProps> = ({
                       </>
                     ) : (
                       <span className="italic flex items-center gap-1 normal-case font-medium">
-                        <AlertCircle size={10} className="text-slate-400" />
+                        <AlertCircle size={10} className="text-slate-400 dark:text-slate-300" />
                         Fill items and hit save to append a record log.
                       </span>
                     )}
@@ -544,7 +544,7 @@ export const TicketAnalysis: React.FC<TicketAnalysisProps> = ({
             <div className="bg-slate-50/40 dark:bg-slate-950/20 p-5 rounded-2xl border border-slate-100 dark:border-slate-850/40 h-full flex flex-col justify-start">
               <div className="flex items-center justify-between border-b border-slate-200/50 dark:border-slate-800 pb-2.5 mb-3">
                 <h3 className="text-[11px] font-black uppercase text-slate-550 dark:text-slate-400 tracking-widest flex items-center gap-1.5">
-                  <Globe size={13} className="text-slate-400" /> System Historical logs ({historyCount})
+                  <Globe size={13} className="text-slate-400 dark:text-slate-300" /> System Historical logs ({historyCount})
                 </h3>
                 {historyCount > 0 && (
                   <span className="text-[8px] font-bold font-mono px-2 py-0.5 rounded bg-blue-50/60 dark:bg-blue-950/40 text-blue-600 dark:text-blue-400 border border-blue-100/40">
@@ -578,7 +578,7 @@ export const TicketAnalysis: React.FC<TicketAnalysisProps> = ({
 
                         {/* Dropdown in Historical logs ONLY for updating status */}
                         <div className="flex items-center gap-1">
-                          <span className="text-[8px] text-slate-400 uppercase font-black">Status:</span>
+                          <span className="text-[8px] text-slate-400 uppercase font-black dark:text-slate-300">Status:</span>
                           <select
                             value={entry.actionStatus || "not_yet"}
                             onChange={(e) => {
@@ -609,7 +609,7 @@ export const TicketAnalysis: React.FC<TicketAnalysisProps> = ({
                       {/* Root Cause detail */}
                       {entry.rootCause && (
                         <div className="space-y-0.5">
-                          <div className="text-[9px] font-black uppercase text-slate-400 tracking-wider">Root Cause:</div>
+                          <div className="text-[9px] font-black uppercase text-slate-400 tracking-wider dark:text-slate-300">Root Cause:</div>
                           <div className="text-[11.5px] text-slate-700 dark:text-slate-200 font-medium leading-relaxed">
                             {renderTextWithTicketLinks(entry.rootCause, jiraBaseUrl)}
                           </div>
@@ -619,7 +619,7 @@ export const TicketAnalysis: React.FC<TicketAnalysisProps> = ({
                       {/* Action Plan detail */}
                       {entry.actionPlan && (
                         <div className="space-y-0.5">
-                          <div className="text-[9px] font-black uppercase text-slate-400 tracking-wider">Action Plan:</div>
+                          <div className="text-[9px] font-black uppercase text-slate-400 tracking-wider dark:text-slate-300">Action Plan:</div>
                           <div className="text-[11.5px] text-slate-700 dark:text-slate-200 font-medium leading-relaxed">
                             {renderTextWithTicketLinks(entry.actionPlan, jiraBaseUrl)}
                           </div>
@@ -640,7 +640,7 @@ export const TicketAnalysis: React.FC<TicketAnalysisProps> = ({
                           <button
                             type="button"
                             onClick={(e) => deleteHistoryEntry(entry.id, e)}
-                            className="text-slate-400 hover:text-red-500 transition-colors bg-transparent border-0 cursor-pointer"
+                            className="text-slate-400 hover:text-red-500 transition-colors bg-transparent border-0 cursor-pointer dark:text-slate-300"
                             title="Delete this historical entry permanently"
                           >
                             <Trash2 size={10} />
@@ -684,7 +684,7 @@ export const StickyIssueCard: React.FC<StickyIssueCardProps> = ({
       case "ongoing":
         return <span className="text-[8px] font-sans font-black bg-amber-955/40 text-amber-400 border border-amber-900/50 px-2 py-0.5 rounded shadow-sm uppercase tracking-wide">Ongoing</span>;
       case "not_yet":
-        return <span className="text-[8px] font-sans font-black bg-slate-850/40 text-slate-400 border border-slate-800/50 px-2 py-0.5 rounded shadow-sm uppercase tracking-wide">Not Started</span>;
+        return <span className="text-[8px] font-sans font-black bg-slate-850/40 text-slate-400 border border-slate-800/50 px-2 py-0.5 rounded shadow-sm uppercase tracking-wide dark:text-slate-300">Not Started</span>;
       default:
         return null;
     }
@@ -711,7 +711,7 @@ export const StickyIssueCard: React.FC<StickyIssueCardProps> = ({
                 Analysed
               </span>
             )}
-            <span className="text-[9px] bg-slate-900 text-slate-500 px-1.5 py-0.5 rounded border border-slate-700">
+            <span className="text-[9px] bg-slate-900 text-slate-500 px-1.5 py-0.5 rounded border border-slate-700 dark:text-slate-300">
               {issue.fields.priority?.name || "N/A"}
             </span>
           </div>
@@ -724,7 +724,7 @@ export const StickyIssueCard: React.FC<StickyIssueCardProps> = ({
       <div className="mt-2 pt-2 border-t border-slate-700/30 flex flex-col gap-1.5">
         <button
           onClick={() => setIsExpanded(true)}
-          className="w-full flex items-center justify-between text-left text-[9px] font-black uppercase tracking-widest text-slate-400 hover:text-white transition-colors bg-transparent border-0 cursor-pointer py-1"
+          className="w-full flex items-center justify-between text-left text-[9px] font-black uppercase tracking-widest text-slate-400 hover:text-white transition-colors bg-transparent border-0 cursor-pointer py-1 dark:text-slate-300"
         >
           <span className="flex items-center gap-1">
             <ClipboardList size={10} className="text-indigo-400" />

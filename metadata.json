@@ -1,6 +1,6 @@
 {
   "name": "INFRA FlowGuard",
-  "description": "An advanced Jira project analyzer for TEF, HOPE, and CIP teams, tracking sprint carry-overs, backlog risks, and estimation gaps with INFRA FlowGuard AI-powered insights.",
+  "description": "An advanced Jira project analyzer for the PT project, tracking sprint carry-overs, backlog risks, and estimation gaps with INFRA FlowGuard AI-powered insights.",
   "requestFramePermissions": [],
   "majorCapabilities": []
 }
